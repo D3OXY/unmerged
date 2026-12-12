@@ -21,6 +21,7 @@
 
 body {
   width: 340px;
+  height: 600px;
   margin: 0;
   font-family: var(--u-font);
   font-size: 13px;
@@ -36,10 +37,13 @@ body {
     background: var(--u-bg);
   }
   body {
-    width: min(720px, 100vw - 48px);
-    margin: 48px auto;
+    width: min(842px, 100vw - 48px);
+    height: min(646px, 100dvh - 48px);
+    margin: clamp(24px, (100dvh - 646px) / 2, 48px) auto;
     overflow: hidden;
     border: 1px solid var(--u-border);
-    border-radius: 12px;
+    border-radius: 16px;
   }
 }
+
+#root { height: 100%; }

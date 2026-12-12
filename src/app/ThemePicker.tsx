@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { Delete02Icon, PlusSignIcon } from '@hugeicons/core-free-icons';
+import { Delete02Icon, PlusSignIcon, Tick02Icon } from '@hugeicons/core-free-icons';
 import { cx } from '@/lib/cx';
 import { customThemesItem, themeIdItem } from '@/lib/settings';
 import { DEFAULT_THEME_ID, findTheme, paletteOf, PRESETS, type Colors, type Mode, type Seeds, type Theme } from '@/lib/theme';
@@ -25,7 +25,7 @@ export function ThemePicker({ themeId, custom }: { themeId: string; custom: Them
 
   return (
     <>
-      <div role="radiogroup" aria-label="Theme" className="grid grid-cols-3 gap-2 @md:grid-cols-4">
+      <div role="radiogroup" aria-label="Theme" className="grid grid-cols-3 gap-2 @md:grid-cols-4 @lg:gap-3">
         {[...PRESETS, ...custom].map((theme) => (
           <ThemeCard key={theme.id} theme={theme} active={theme.id === active.id} />
         ))}
@@ -33,7 +33,7 @@ export function ThemePicker({ themeId, custom }: { themeId: string; custom: Them
           type="button"
           onClick={create}
           title={`A copy of ${active.name} to edit`}
-          className="flex min-h-[78px] cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-line-strong text-[12px] font-medium text-muted transition-colors hover:bg-hover hover:text-fg"
+          className="flex min-h-[76px] cursor-pointer flex-col @lg:flex-row items-center justify-center gap-1 rounded-lg border border-dashed border-line-strong text-[12px] font-medium text-muted transition-colors hover:bg-hover hover:text-fg"
         >
           <HugeiconsIcon icon={PlusSignIcon} className="size-3.5" />
           New theme
@@ -54,15 +54,16 @@ function ThemeCard({ theme, active }: { theme: Theme; active: boolean }) {
       onClick={() => themeIdItem.setValue(theme.id)}
       className={cx(
         'flex cursor-pointer flex-col overflow-hidden rounded-lg border text-left transition-colors',
-        active ? 'border-accent/60 ring-1 ring-accent/60' : 'border-line hover:border-line-strong',
+        active ? 'border-accent bg-accent/10' : 'border-line bg-elevated/60 hover:border-line-strong',
       )}
     >
-      <span className="flex h-12">
+      <span className="flex h-11">
         <Swatch colors={palette.light} />
         <Swatch colors={palette.dark} />
       </span>
-      <span className={cx('truncate border-t border-line px-2 py-1.5 text-[12px] font-medium', active ? 'text-fg' : 'text-muted')}>
-        {theme.name || 'Untitled'}
+      <span className="flex items-center justify-between gap-1 border-t border-line px-2 py-1.5 text-[12px] font-medium">
+        <span className="truncate">{theme.name || 'Untitled'}</span>
+        {active && <HugeiconsIcon icon={Tick02Icon} className="size-3.5 shrink-0 text-accent" strokeWidth={2.5} />}
       </span>
     </button>
   );
@@ -71,7 +72,7 @@ function ThemeCard({ theme, active }: { theme: Theme; active: boolean }) {
 /** A palette in miniature: two lines of text and a button on its background. */
 function Swatch({ colors }: { colors: Colors }) {
   return (
-    <span className="flex flex-1 flex-col justify-between p-1.5" style={{ background: colors.bg }}>
+    <span className="flex flex-1 flex-col justify-between p-2" style={{ background: colors.bg }}>
       <span className="flex flex-col gap-1">
         <span className="h-1 w-3/4 rounded-full" style={{ background: colors.fg }} />
         <span className="h-1 w-1/2 rounded-full" style={{ background: colors.muted }} />

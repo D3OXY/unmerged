@@ -1,32 +1,36 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
-import { Analytics01Icon, ArrowUpRight01Icon, Book02Icon, Building03Icon, CheckListIcon, CircleDotIcon, ComputerIcon, DashboardSquare01Icon, FilterIcon, GitCommitHorizontalIcon, GitCompareIcon, GitMergeIcon, GitPullRequestIcon, HierarchyIcon, Home01Icon, Key01Icon, Layout2ColumnIcon, LayoutRightIcon, Mail01Icon, Moon02Icon, Notification03Icon, PaintBoardIcon, PlayIcon, Search01Icon, Settings02Icon, SquareLock02Icon, Sun03Icon, UserIcon, ViewOffSlashIcon } from '@hugeicons/core-free-icons';
+import { Analytics01Icon, ArrowUpRight01Icon, Book02Icon, Building03Icon, CheckListIcon, CircleDotIcon, ComputerIcon, DashboardSquare01Icon, FilterIcon, GitCommitHorizontalIcon, GitCompareIcon, GitMergeIcon, GitPullRequestIcon, Cancel01Icon, ReloadIcon, Tick02Icon, ViewIcon, Home01Icon, Key01Icon, Mail01Icon, Moon02Icon, Notification03Icon, PaintBoardIcon, PlayIcon, Search01Icon, Settings02Icon, SquareLock02Icon, Sun03Icon, UserIcon, ViewOffSlashIcon } from '@hugeicons/core-free-icons';
+import { browser } from '#imports';
 import { GitHubError, rest } from '@/github/client';
 import { cx } from '@/lib/cx';
 import { saveToken } from '@/lib/persist';
-import { appearanceItem, customThemesItem, DEFAULT_PRIVACY, fontItem, issueSplitItem, keepFileFiltersItem, nestIssuesItem, NEW_TOKEN_URL, openSettingsPage, privacyItem, repoOverviewItem, repoPulseItem, sidePanelItem, slideToMergeItem, surfacesItem, themeIdItem, TOKEN_HELP_URL, tokenItem, useStorageItem, type Appearance, type Blur, type Font, type KeepFileFilters, type Surface } from '@/lib/settings';
+import { appearanceItem, customThemesItem, DEFAULT_PRIVACY, fontItem, issueSplitItem, isUnpacked, keepFileFiltersItem, nestIssuesItem, NEW_TOKEN_URL, openSettingsPage, privacyItem, repoOverviewItem, repoPulseItem, sidePanelItem, slideToMergeItem, surfacesItem, themeIdItem, TOKEN_HELP_URL, tokenItem, useStorageItem, type Appearance, type Blur, type Font, type KeepFileFilters, type Surface } from '@/lib/settings';
+import { findTheme, paletteOf } from '@/lib/theme';
 import { Switch } from '@/ui/Switch';
+import { Logo } from './Logo';
+import { AppearancePreview, Landscape, ListPreview } from './SettingsPreviews';
 import { ThemePicker } from './ThemePicker';
 
 const SURFACES: Record<Surface, { label: string; path: string; icon: ReactNode }> = {
   home: { label: 'Home', path: 'github.com', icon: <HugeiconsIcon icon={Home01Icon} /> },
-  profile: { label: 'Profiles & organizations', path: 'github.com/<user>, /<org>', icon: <HugeiconsIcon icon={UserIcon} /> },
-  pr: { label: 'Pull requests', path: '…/pull/<number>', icon: <HugeiconsIcon icon={GitPullRequestIcon} /> },
-  issue: { label: 'Issues', path: '…/issues/<number>, …/issues/new', icon: <HugeiconsIcon icon={CircleDotIcon} /> },
-  commit: { label: 'Commits', path: '…/commit/<sha>, …/pull/<number>/commits/<sha>', icon: <HugeiconsIcon icon={GitCommitHorizontalIcon} /> },
-  compare: { label: 'Compare & new pull request', path: '…/compare/<base>...<head>', icon: <HugeiconsIcon icon={GitCompareIcon} /> },
-  repo: { label: 'Repositories', path: 'github.com/<owner>/<repo>, /issues, /pulls, /branches, /releases, /tags, /graphs/contributors', icon: <HugeiconsIcon icon={Book02Icon} /> },
-  work: { label: 'Pull request & issue lists', path: 'github.com/pulls, /issues', icon: <HugeiconsIcon icon={CheckListIcon} /> },
-  notifications: { label: 'Notifications', path: 'github.com/notifications', icon: <HugeiconsIcon icon={Notification03Icon} /> },
-  run: { label: 'Actions', path: '…/actions, …/actions/runs/<id>, …/job/<id>', icon: <HugeiconsIcon icon={PlayIcon} /> },
-  search: { label: 'Search', path: 'github.com/search, …/<repo>/search', icon: <HugeiconsIcon icon={Search01Icon} /> },
+  profile: { label: 'Profiles & organizations', path: '/:owner', icon: <HugeiconsIcon icon={UserIcon} /> },
+  repo: { label: 'Repositories', path: '/:owner/:repo', icon: <HugeiconsIcon icon={Book02Icon} /> },
+  work: { label: 'Pull request & issue lists', path: '/pulls, /issues', icon: <HugeiconsIcon icon={CheckListIcon} /> },
+  pr: { label: 'Pull requests', path: '…/pull/42', icon: <HugeiconsIcon icon={GitPullRequestIcon} /> },
+  issue: { label: 'Issues', path: '…/issues/42', icon: <HugeiconsIcon icon={CircleDotIcon} /> },
+  commit: { label: 'Commits', path: '…/commit/5e7a8f2', icon: <HugeiconsIcon icon={GitCommitHorizontalIcon} /> },
+  compare: { label: 'Compare & new pull request', path: '…/compare/main...fix', icon: <HugeiconsIcon icon={GitCompareIcon} /> },
+  run: { label: 'Actions', path: '…/actions', icon: <HugeiconsIcon icon={PlayIcon} /> },
+  notifications: { label: 'Notifications', path: '/notifications', icon: <HugeiconsIcon icon={Notification03Icon} /> },
+  search: { label: 'Search', path: '/search', icon: <HugeiconsIcon icon={Search01Icon} /> },
 };
 
 const BLURS: Record<Blur, { label: string; path: string; icon: ReactNode }> = {
   orgs: { label: 'Organizations', path: 'Names and logos in the sidebar and on profiles', icon: <HugeiconsIcon icon={Building03Icon} /> },
   repos: { label: 'Private repository names', path: 'Sidebar, lists, notifications and page headers', icon: <HugeiconsIcon icon={SquareLock02Icon} /> },
   commits: { label: 'Commit messages', path: 'In private repositories', icon: <HugeiconsIcon icon={GitCommitHorizontalIcon} /> },
-  titles: { label: 'Pull request & issue titles', path: 'In private repositories: lists, notifications and pages', icon: <HugeiconsIcon icon={GitPullRequestIcon} /> },
+  titles: { label: 'Pull request & issue titles', path: 'In private repositories', icon: <HugeiconsIcon icon={GitPullRequestIcon} /> },
   emails: { label: 'Email addresses', path: 'On organization profiles', icon: <HugeiconsIcon icon={Mail01Icon} /> },
 };
 
@@ -43,9 +47,9 @@ const FONTS: { value: Font; label: string }[] = [
 ];
 
 const KEEP_FILE_FILTERS: { value: KeepFileFilters; label: string; detail: string }[] = [
-  { value: 'off', label: 'Off', detail: 'A reload clears the Files changed filters' },
-  { value: 'url', label: 'URL', detail: "The filters stay in the page's URL, also in links you share" },
-  { value: 'all', label: 'Everywhere', detail: 'Your last filters apply to all pull requests' },
+  { value: 'off', label: 'Off', detail: 'Clear filters when the page reloads.' },
+  { value: 'url', label: 'URL', detail: "Keep filters in the URL, including shared links." },
+  { value: 'all', label: 'Everywhere', detail: 'Use the last filters for all pull requests.' },
 ];
 
 export type SettingsPage = 'general' | 'appearance' | 'pages' | 'privacy';
@@ -57,139 +61,169 @@ const PAGES: { id: SettingsPage; label: string; icon: IconSvgElement }[] = [
   { id: 'privacy', label: 'Privacy', icon: ViewOffSlashIcon },
 ];
 
-/**
- * Unmerged's settings, on four pages: General (the connected account, lists), Appearance (mode, theme, font),
- * Pages (which pages it takes over) and Privacy (what it blurs). Shown in the toolbar popup (and the options
- * page, its copy in a tab) and in the in-page Settings dialog; every change applies to open tabs at once.
- * Narrow, the pages are tabs along the top; wide, a list down the side. The token itself is only ever typed into the extension's pages,
- * not into github.com. `onClose` closes the in-page dialog when it sends the user to the settings page for that.
- */
+/** The dialog, options tab and toolbar popup share the same controls. Only extension pages accept a token. */
 export function SettingsPanel({ initialPage = 'general', onClose }: { initialPage?: SettingsPage; onClose?: () => void }) {
   const [page, setPage] = useState(initialPage);
+  const token = useStorageItem(tokenItem);
+  const account = useAccount(token);
+  const [editing, setEditing] = useState(forToken);
+  const done = forToken ? closeTab : () => setEditing(false);
+  const rejected = account.status === 'rejected';
+  const setup = account.status === 'disconnected' || rejected;
+  const tokenInput = useRef<HTMLInputElement>(null);
+  const showForm = !onGitHub && page === 'general' && (editing || setup);
+  const label = PAGES.find((p) => p.id === page)?.label;
+  const version = browser.runtime.getManifest().version;
+
+  function manageToken() {
+    if (onGitHub) {
+      openSettingsPage();
+      onClose?.();
+    } else if (showForm) {
+      tokenInput.current?.focus();
+    } else {
+      setPage('general');
+      setEditing(!setup);
+    }
+  }
 
   return (
-    <div className="@container flex min-h-0 flex-1 flex-col">
-      <div className="flex min-h-0 flex-1 flex-col @lg:flex-row">
-        <nav
-          role="tablist"
-          aria-label="Settings"
-          className="flex shrink-0 gap-1 border-t border-line px-3 py-2 @lg:w-44 @lg:flex-col @lg:border-r @lg:px-2"
-        >
-          {PAGES.map(({ id, label, icon }) => (
+    <div className="@container h-full bg-panel text-fg">
+      <div className="relative flex h-full flex-col @3xl:grid @3xl:grid-cols-[196px_1fr] @3xl:grid-rows-[74px_1fr_auto] @3xl:bg-elevated/60">
+        <header className="flex h-[54px] shrink-0 items-center gap-2 px-4 @3xl:h-full @3xl:px-5">
+          <Logo size={26} />
+          <span className="text-[15px] font-semibold tracking-tight @3xl:hidden">{onClose ? 'Settings' : 'Unmerged'}</span>
+          <span className="hidden text-[17px] font-semibold tracking-tight @3xl:block">Settings</span>
+          <span className="font-mono text-[11px] text-subtle @3xl:hidden">v{version}</span>
+          <div className="ml-auto flex items-center gap-1">
+            {isUnpacked() && (
+              <button type="button" title="Reload extension" aria-label="Reload extension" onClick={reloadExtension} className="flex size-7 cursor-pointer items-center justify-center rounded-md text-subtle hover:bg-hover hover:text-fg">
+                <HugeiconsIcon icon={ReloadIcon} className="size-3.5" />
+              </button>
+            )}
+            {onClose ? (
+              <button type="button" aria-label="Close" onClick={onClose} className="flex size-7 cursor-pointer items-center justify-center rounded-md text-muted hover:bg-hover hover:text-fg @3xl:absolute @3xl:top-[23px] @3xl:right-7 @3xl:z-10">
+                <HugeiconsIcon icon={Cancel01Icon} className="size-4.5" />
+              </button>
+            ) : location.pathname === '/popup.html' && (
+              <button type="button" aria-label="Open settings in a tab" title="Open settings in a tab" onClick={() => browser.runtime.openOptionsPage()} className="flex size-7 cursor-pointer items-center justify-center rounded-md text-muted hover:bg-hover hover:text-fg">
+                <HugeiconsIcon icon={ArrowUpRight01Icon} className="size-4.5" />
+              </button>
+            )}
+          </div>
+        </header>
+        <nav role="tablist" aria-label="Settings" className="flex shrink-0 justify-between overflow-x-auto border-b border-line px-3 @3xl:min-h-0 @3xl:flex-col @3xl:justify-start @3xl:gap-1 @3xl:overflow-y-auto @3xl:border-0">
+          {PAGES.map(({ id, label, icon }, i) => (
             <button
               key={id}
               type="button"
               role="tab"
               aria-selected={page === id}
+              tabIndex={page === id ? 0 : -1}
               onClick={() => setPage(id)}
+              onKeyDown={(event) => {
+                const next = event.key === 'ArrowRight' || event.key === 'ArrowDown';
+                if (!next && event.key !== 'ArrowLeft' && event.key !== 'ArrowUp') return;
+                event.preventDefault();
+                const index = (i + (next ? 1 : -1) + PAGES.length) % PAGES.length;
+                const tab = event.currentTarget.parentElement?.querySelectorAll('button')[index];
+                tab?.focus();
+                tab?.click();
+              }}
               className={cx(
-                // Narrow, four labels only just fit: the icons go and each tab is as wide as its label.
-                'flex h-8 flex-auto cursor-pointer items-center justify-center gap-2 rounded-md px-2.5 text-[12.5px] font-medium transition-colors @lg:flex-none @lg:justify-start [&>svg]:size-3.5 @max-lg:[&>svg]:hidden',
-                page === id ? 'bg-line text-fg' : 'text-muted hover:bg-hover hover:text-fg',
+                'flex h-9 shrink-0 cursor-pointer items-center gap-2.5 border-b-2 px-1 text-[12.5px] font-medium @3xl:rounded-lg @3xl:border-none @3xl:px-3 @3xl:text-[13.5px]',
+                page === id ? 'border-accent text-accent dark:text-[color-mix(in_srgb,var(--u-accent),white_40%)] @3xl:bg-accent/15' : 'border-transparent text-muted hover:text-fg @3xl:hover:bg-hover',
               )}
             >
-              <HugeiconsIcon icon={icon} />
+              <HugeiconsIcon icon={icon} className="hidden size-[17px] @3xl:block" />
               {label}
             </button>
           ))}
         </nav>
-        <div role="tabpanel" aria-label={PAGES.find((p) => p.id === page)?.label} className="@container min-h-0 flex-1 overflow-y-auto">
-          {page === 'general' ? <GeneralPage onClose={onClose} /> : page === 'appearance' ? <AppearancePage /> : page === 'pages' ? <PagesPage /> : <PrivacyPage />}
+        <div key={page} role="tabpanel" aria-label={label} className="@container min-h-0 min-w-0 flex-1 scroll-pt-[74px] overflow-y-auto bg-panel px-4 py-4 @3xl:col-start-2 @3xl:row-span-3 @3xl:row-start-1 @3xl:border-l @3xl:border-line @3xl:px-8 @3xl:pt-0">
+          <h1 className="sticky top-0 z-1 hidden h-[74px] items-center bg-panel text-[22px] font-semibold tracking-tight @lg:flex">{label}</h1>
+          {showForm && (
+            <TokenForm
+              inputRef={tokenInput}
+              problem={rejected ? 'GitHub rejected the saved token.' : undefined}
+              onCancel={editing ? done : undefined}
+              onDisconnect={token ? () => saveToken('') : undefined}
+              onSaved={done}
+            />
+          )}
+          <div>
+            {page === 'general' ? <GeneralPage /> : page === 'appearance' ? <AppearancePage /> : page === 'pages' ? <PagesPage /> : <PrivacyPage />}
+          </div>
         </div>
+        <footer className="shrink-0 bg-elevated/50 @3xl:bg-transparent">
+          <Landscape />
+          <Account account={account} setup={setup} onClick={manageToken} />
+          <div className="hidden h-9 items-center justify-between border-t border-line px-4 text-[11.5px] text-muted @3xl:flex">
+            Unmerged <span className="font-mono text-[11px]">v{version}</span>
+          </div>
+        </footer>
       </div>
     </div>
   );
 }
 
-function GeneralPage({ onClose }: { onClose?: () => void }) {
-  const token = useStorageItem(tokenItem);
-  const sidePanel = useStorageItem(sidePanelItem);
-  const issueSplit = useStorageItem(issueSplitItem);
-  const nestIssues = useStorageItem(nestIssuesItem);
-  const repoPulse = useStorageItem(repoPulseItem);
-  const repoOverview = useStorageItem(repoOverviewItem);
+function reloadExtension() {
+  if (!onGitHub) return browser.runtime.reload();
+  browser.runtime.sendMessage('reload');
+  // The old script stops when the extension reloads. Give the new one time to start.
+  setTimeout(() => location.reload(), 800);
+}
+
+function GeneralPage() {
   const slideToMerge = useStorageItem(slideToMergeItem);
   const keepFileFilters = useStorageItem(keepFileFiltersItem);
-
+  const repoOverview = useStorageItem(repoOverviewItem);
+  const repoPulse = useStorageItem(repoPulseItem);
   return (
     <>
-      <Section title="Account">{token !== null && <Account token={token} onClose={onClose} />}</Section>
       <Section title="Lists">
-        <div className="-mx-1.5 flex flex-col">
-          {sidePanel !== null && (
-            <ToggleRow
-              on={sidePanel}
-              onClick={() => sidePanelItem.setValue(!sidePanel)}
-              icon={<HugeiconsIcon icon={LayoutRightIcon} />}
-              label="Open in a side panel"
-              path="Pull requests and issues open beside the list"
-            />
-          )}
-          {issueSplit !== null && (
-            <ToggleRow
-              on={issueSplit}
-              onClick={() => issueSplitItem.setValue(!issueSplit)}
-              icon={<HugeiconsIcon icon={Layout2ColumnIcon} />}
-              label="Split issue lists"
-              path="A compact list with the open issue beside it, on a wide window"
-            />
-          )}
-          {nestIssues !== null && (
-            <ToggleRow
-              on={nestIssues}
-              onClick={() => nestIssuesItem.setValue(!nestIssues)}
-              icon={<HugeiconsIcon icon={HierarchyIcon} />}
-              label="Nest sub-issues"
-              path="Issue lists show sub-issues under their parent, in GitHub's order"
-            />
-          )}
+        <div className="grid @lg:grid-cols-3 @lg:gap-3 @lg:pt-1.5">
+          <LayoutSwitch item={sidePanelItem} layout="panel" label="Open in side panel" detail="Open pull requests and issues beside the list." />
+          <LayoutSwitch item={issueSplitItem} layout="split" label="Split issue lists" detail="Show a compact issue list beside the open issue on wide screens." />
+          <LayoutSwitch item={nestIssuesItem} layout="nested" label="Nest sub-issues" detail="Show sub-issues under their parent in GitHub’s order." />
         </div>
       </Section>
       <Section title="Pull requests">
-        <div className="-mx-1.5 flex flex-col">
-          {slideToMerge !== null && (
-            <ToggleRow
-              on={slideToMerge}
-              onClick={() => slideToMergeItem.setValue(!slideToMerge)}
-              icon={<HugeiconsIcon icon={GitMergeIcon} />}
-              label="Slide to merge"
-              path="A slider in the bottom-right corner merges a ready pull request from any tab"
-            />
-          )}
-          {keepFileFilters !== null && (
-            <ChoiceRow
-              value={keepFileFilters}
-              options={KEEP_FILE_FILTERS}
-              onChange={(value) => keepFileFiltersItem.setValue(value)}
-              icon={<HugeiconsIcon icon={FilterIcon} />}
-              label="Keep file filters"
-            />
-          )}
-        </div>
+        {slideToMerge !== null && (
+          <ToggleRow on={slideToMerge} onClick={() => slideToMergeItem.setValue(!slideToMerge)} icon={<HugeiconsIcon icon={GitMergeIcon} />} label="Slide to merge" path="Merge a ready pull request from any tab." />
+        )}
+        {keepFileFilters && <FileFilters value={keepFileFilters} />}
       </Section>
       <Section title="Repositories">
-        <div className="-mx-1.5 flex flex-col">
-          {repoOverview !== null && (
-            <ToggleRow
-              on={repoOverview}
-              onClick={() => repoOverviewItem.setValue(!repoOverview)}
-              icon={<HugeiconsIcon icon={Book02Icon} />}
-              label="Overview tab"
-              path="The front page shows the README; the files move to a Files tab"
-            />
-          )}
-          {repoPulse !== null && (
-            <ToggleRow
-              on={repoPulse}
-              onClick={() => repoPulseItem.setValue(!repoPulse)}
-              icon={<HugeiconsIcon icon={Analytics01Icon} />}
-              label="Show activity"
-              path="The last 12 weeks on the front page: commits, pull requests, issues, CI and release"
-            />
-          )}
-        </div>
+        {repoOverview !== null && (
+          <ToggleRow on={repoOverview} onClick={() => repoOverviewItem.setValue(!repoOverview)} icon={<HugeiconsIcon icon={Book02Icon} />} label="Overview tab" path="Show the README first and move files to a Files tab." />
+        )}
+        {repoPulse !== null && (
+          <ToggleRow on={repoPulse} onClick={() => repoPulseItem.setValue(!repoPulse)} icon={<HugeiconsIcon icon={Analytics01Icon} />} label="Repo pulse" path="Show the last 12 weeks of activity on the repository page." />
+        )}
       </Section>
     </>
+  );
+}
+
+function LayoutSwitch({ item, layout, label, detail }: { item: typeof sidePanelItem; layout: 'panel' | 'split' | 'nested'; label: string; detail: string }) {
+  const on = useStorageItem(item);
+  if (on === null) return null;
+  return (
+    <button
+      type="button" role="switch" aria-checked={on} aria-description={detail} title={detail} onClick={() => item.setValue(!on)}
+      className={cx(
+        'group flex min-h-[45px] cursor-pointer items-center gap-2.5 rounded-lg text-left hover:bg-hover @lg:flex-col @lg:gap-0 @lg:overflow-hidden @lg:rounded-[10px] @lg:border @lg:bg-elevated/50 @lg:hover:bg-elevated',
+        on ? 'border-accent/60' : 'border-line hover:border-line-strong',
+      )}
+    >
+      <span className="flex items-center justify-center @lg:h-[102px] @lg:w-full @lg:bg-bg/40">
+        <ListPreview layout={layout} />
+      </span>
+      <span className="flex w-full flex-1 items-center justify-between gap-1 text-[13px] font-medium @lg:min-h-[42px] @lg:border-t @lg:border-line @lg:px-2.5 @lg:text-[12.5px]">
+        {label} <Switch on={on} />
+      </span>
+    </button>
   );
 }
 
@@ -198,58 +232,42 @@ function AppearancePage() {
   const themeId = useStorageItem(themeIdItem);
   const custom = useStorageItem(customThemesItem);
   const font = useStorageItem(fontItem);
-
+  if (!appearance || !themeId || !custom || !font) return null;
+  const palette = paletteOf(findTheme(themeId, custom));
   return (
     <>
-      <Section title="Mode">{appearance && <AppearancePicker appearance={appearance} />}</Section>
-      <Section title="Theme">{themeId !== null && custom && <ThemePicker themeId={themeId} custom={custom} />}</Section>
-      <Section title="Font">{font && <FontPicker font={font} />}</Section>
-    </>
-  );
-}
-
-function PagesPage() {
-  const surfaces = useStorageItem(surfacesItem);
-  const keys = Object.keys(SURFACES) as Surface[];
-
-  return (
-    <Section title="Pages Unmerged takes over" aside={surfaces && `${keys.filter((key) => surfaces[key] !== false).length} of ${keys.length} on`}>
-      <div className="-mx-1.5 flex flex-col">
-        {surfaces &&
-          keys.map((key) => {
-            const on = surfaces[key] !== false;
-            return <ToggleRow key={key} on={on} onClick={() => surfacesItem.setValue({ ...surfaces, [key]: !on })} {...SURFACES[key]} />;
-          })}
-      </div>
-    </Section>
-  );
-}
-
-/** The master switch, then a switch per kind of detail; the kinds stay as set while the master is off. */
-function PrivacyPage() {
-  const privacy = useStorageItem(privacyItem);
-  if (!privacy) return null;
-  const keys = Object.keys(BLURS) as Blur[];
-  // A kind added after the setting was saved takes its default, as in `blurredKinds`.
-  const blur = { ...DEFAULT_PRIVACY.blur, ...privacy.blur };
-
-  return (
-    <>
-      <Section title="Privacy">
-        <div className="-mx-1.5 flex flex-col">
-          <ToggleRow
-            on={privacy.on}
-            onClick={() => privacyItem.setValue({ ...privacy, on: !privacy.on })}
-            icon={<HugeiconsIcon icon={ViewOffSlashIcon} />}
-            label="Blur private details"
-            path="For screen sharing. Hover a detail to show it"
-          />
+      <Section title={onGitHub ? 'Auto follows GitHub’s appearance setting.' : 'Auto follows GitHub on the site and your system here.'} hint>
+        <div role="radiogroup" aria-label="Appearance" className="grid grid-cols-3 gap-2 @lg:gap-3">
+          {APPEARANCES.map(({ value, label, icon }) => (
+            <button
+              key={value} type="button" role="radio" aria-checked={appearance === value}
+              onClick={() => appearanceItem.setValue(value)}
+              className="flex cursor-pointer flex-col overflow-hidden rounded-lg border border-line bg-elevated/60 hover:border-line-strong aria-checked:border-accent"
+            >
+              <AppearancePreview value={value} palette={palette} />
+              <span className="flex h-9 w-full items-center justify-center gap-1.5 text-[12.5px] font-medium @lg:justify-start @lg:px-3 [&>svg]:size-4">
+                {icon} {label}
+                <Selection selected={appearance === value} />
+              </span>
+            </button>
+          ))}
         </div>
       </Section>
-      <Section title="Blur" aside={`${keys.filter((key) => blur[key]).length} of ${keys.length} on`}>
-        <div className="-mx-1.5 flex flex-col">
-          {keys.map((key) => (
-            <ToggleRow key={key} on={blur[key]} disabled={!privacy.on} onClick={() => privacyItem.setValue({ ...privacy, blur: { ...blur, [key]: !blur[key] } })} {...BLURS[key]} />
+      <Section title="Theme">
+        <ThemePicker themeId={themeId} custom={custom} />
+      </Section>
+      <Section title="Font" aside="Code always uses Geist Mono.">
+        <div role="radiogroup" aria-label="Font" className="grid grid-cols-3 gap-2 @lg:gap-3">
+          {FONTS.map(({ value, label }) => (
+            <button
+              key={value} type="button" role="radio" aria-checked={font === value}
+              onClick={() => fontItem.setValue(value)}
+              className="flex min-h-[62px] cursor-pointer flex-col items-center justify-center rounded-lg border border-line bg-elevated/60 text-[13px] font-medium hover:border-line-strong aria-checked:border-accent @lg:flex-row @lg:gap-2.5 @lg:px-3"
+            >
+              <span data-font={value} className="font-sans text-[22px] leading-tight">Ag</span>
+              {label}
+              <Selection selected={font === value} />
+            </button>
           ))}
         </div>
       </Section>
@@ -257,58 +275,95 @@ function PrivacyPage() {
   );
 }
 
-/** A setting that's on or off: icon, label and a detail line, with a switch. */
-function ToggleRow({ on, disabled, onClick, icon, label, path }: { on: boolean; disabled?: boolean; onClick: () => void; icon: ReactNode; label: string; path: string }) {
+function Selection({ selected }: { selected: boolean }) {
+  return (
+    <span className={cx('ml-auto hidden size-4 items-center justify-center rounded-full @lg:flex', selected ? 'bg-accent text-accent-fg' : 'border border-line-strong')}>
+      {selected && <HugeiconsIcon icon={Tick02Icon} className="size-3" strokeWidth={3} />}
+    </span>
+  );
+}
+
+function PagesPage() {
+  const surfaces = useStorageItem(surfacesItem);
+  const keys = Object.keys(SURFACES) as Surface[];
+  if (!surfaces) return null;
+  return (
+    <Section title="Choose where to use Unmerged on GitHub." hint aside={`${keys.filter((key) => surfaces[key] !== false).length} of ${keys.length} on`}>
+      {keys.map((key) => {
+        const on = surfaces[key] !== false;
+        return <ToggleRow key={key} on={on} onClick={() => surfacesItem.setValue({ ...surfaces, [key]: !on })} {...SURFACES[key]} surface />;
+      })}
+    </Section>
+  );
+}
+
+function PrivacyPage() {
+  const privacy = useStorageItem(privacyItem);
+  if (!privacy) return null;
+  const keys = Object.keys(BLURS) as Blur[];
+  const blur = { ...DEFAULT_PRIVACY.blur, ...privacy.blur };
+  const hideTitle = privacy.on && blur.titles;
+  return (
+    <>
+      <div className="rounded-xl border border-line bg-elevated/60 px-4 py-2">
+        <ToggleRow
+          on={privacy.on} onClick={() => privacyItem.setValue({ ...privacy, on: !privacy.on })}
+          icon={<HugeiconsIcon icon={ViewOffSlashIcon} />} label="Blur private details" path="Hover over a blurred detail to read it."
+        />
+      </div>
+      <Section title="What to blur" aside={`${keys.filter((key) => blur[key]).length} of ${keys.length} on`}>
+        {keys.map((key) => (
+          <ToggleRow key={key} on={blur[key]} disabled={!privacy.on} onClick={() => privacyItem.setValue({ ...privacy, blur: { ...blur, [key]: !blur[key] } })} {...BLURS[key]} />
+        ))}
+      </Section>
+      <div className="mt-4 rounded-xl border border-line bg-elevated/60 px-4 py-3 text-[12px] text-muted">
+        Private issue preview
+        <div className="mt-1 flex items-center gap-2">
+          <HugeiconsIcon icon={CircleDotIcon} className="size-4 shrink-0 text-success" />
+          <span tabIndex={hideTitle ? 0 : undefined} className={cx('text-[13px] font-medium text-fg', hideTitle && 'blur-[4px] hover:blur-none focus:blur-none')}>Adjust the release schedule</span>
+          #126
+          {hideTitle && <span className="ml-auto hidden items-center gap-2 @lg:flex"><HugeiconsIcon icon={ViewIcon} className="size-4" /> Hover to reveal</span>}
+        </div>
+      </div>
+    </>
+  );
+}
+
+function ToggleRow({ on, disabled, onClick, icon, label, path, surface }: {
+  on: boolean; disabled?: boolean; onClick: () => void; icon: ReactNode; label: string; path: string; surface?: boolean;
+}) {
   return (
     <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      disabled={disabled}
-      onClick={onClick}
-      className="group flex h-11 cursor-pointer items-center gap-3 rounded-lg px-1.5 text-left transition-[background-color,opacity] hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
+      type="button" role="switch" aria-checked={on} disabled={disabled} onClick={onClick} title={path}
+      className={cx(
+        'group flex w-full cursor-pointer items-center gap-2.5 text-left hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent @lg:gap-3',
+        surface ? 'min-h-[46px]' : 'min-h-10 @lg:min-h-[62px]',
+      )}
     >
-      <span
-        className={cx(
-          'flex size-7 shrink-0 items-center justify-center rounded-md border border-line transition-colors [&>svg]:size-3.5',
-          on ? 'bg-elevated text-fg' : 'text-subtle',
-        )}
-      >
-        {icon}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className={cx('block text-[13px] font-medium transition-colors', !on && 'text-muted')}>{label}</span>
-        <span className="block truncate font-mono text-[10.5px] text-subtle">{path}</span>
+      <span className="shrink-0 text-muted [&>svg]:size-4 @lg:[&>svg]:size-[18px]">{icon}</span>
+      <span className={cx('min-w-0 flex-1 py-1', surface && '@lg:flex @lg:items-center @lg:justify-between @lg:gap-4')}>
+        <span className="block shrink-0 text-[13px] font-medium @lg:text-[13.5px]">{label}</span>
+        <span className={cx('block text-muted', surface ? 'truncate font-mono text-[11px]' : 'text-[12.5px] @max-lg:sr-only')}>{path}</span>
       </span>
       <Switch on={on} />
     </button>
   );
 }
 
-/** A setting with a few named values: icon, label and the chosen value's detail line, with a segmented control. */
-function ChoiceRow<T extends string>({ value, options, onChange, icon, label }: {
-  value: T;
-  options: { value: T; label: string; detail: string }[];
-  onChange: (value: T) => void;
-  icon: ReactNode;
-  label: string;
-}) {
+function FileFilters({ value }: { value: KeepFileFilters }) {
   return (
-    <div className="flex min-h-11 items-center gap-3 px-1.5 py-1.5">
-      <span className="flex size-7 shrink-0 items-center justify-center rounded-md border border-line bg-elevated text-fg [&>svg]:size-3.5">{icon}</span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-[13px] font-medium">{label}</span>
-        <span className="block font-mono text-[10.5px] text-subtle">{options.find((o) => o.value === value)?.detail}</span>
+    <div className="flex min-h-10 flex-wrap items-center gap-2 @lg:min-h-[62px] @lg:gap-3">
+      <HugeiconsIcon icon={FilterIcon} className="size-4 text-muted @lg:size-[18px]" />
+      <span className="flex-1">
+        <span className="block text-[13px] font-medium @lg:text-[13.5px]">Keep file filters</span>
+        <span className="block text-[12.5px] text-muted @max-lg:sr-only">{KEEP_FILE_FILTERS.find((o) => o.value === value)?.detail}</span>
       </span>
-      <div role="radiogroup" aria-label={label} className="flex shrink-0 rounded-lg border border-line bg-bg p-0.5">
-        {options.map((option) => (
+      <div role="radiogroup" aria-label="Keep file filters" className="flex rounded-lg border border-line bg-bg p-0.5">
+        {KEEP_FILE_FILTERS.map((option) => (
           <button
-            key={option.value}
-            type="button"
-            role="radio"
-            aria-checked={value === option.value}
-            onClick={() => onChange(option.value)}
-            className={cx('h-6 cursor-pointer rounded-md px-2 text-[12px]', value === option.value ? 'bg-elevated font-medium text-fg shadow-sm' : 'text-muted hover:text-fg')}
+            key={option.value} type="button" role="radio" aria-checked={value === option.value} title={option.detail}
+            onClick={() => keepFileFiltersItem.setValue(option.value)}
+            className="h-6 cursor-pointer rounded-md px-1.5 text-[12px] text-muted hover:text-fg aria-checked:bg-elevated aria-checked:font-medium aria-checked:text-fg aria-checked:shadow-sm @lg:h-[26px] @lg:px-3"
           >
             {option.label}
           </button>
@@ -318,30 +373,31 @@ function ChoiceRow<T extends string>({ value, options, onChange, icon, label }: 
   );
 }
 
-function Section({ title, aside, children }: { title?: string; aside?: ReactNode; children: ReactNode }) {
+function Section({ title, aside, children, hint }: { title: string; aside?: string; children: ReactNode; hint?: boolean }) {
   return (
-    <section className="border-t border-line px-4 py-3">
-      {title && (
-        <div className="mb-2 flex items-center justify-between text-[11px] font-medium text-subtle">
-          {title}
-          {aside && <span className="font-normal tabular-nums">{aside}</span>}
-        </div>
-      )}
-      {children}
+    <section className="mt-3 border-t border-line pt-3 first:mt-0 first:border-0 first:pt-0 @lg:mt-6 @lg:border-0 @lg:pt-0">
+      <div className={cx('flex items-center justify-between gap-3 text-muted', hint ? 'mb-3 text-[13px]' : 'mb-1.5 text-[12px] font-medium @lg:text-[15px] @lg:font-semibold @lg:text-fg')}>
+        <h2>{title}</h2>
+        {aside && <span className="shrink-0 text-[12px] font-normal text-muted tabular-nums">{aside}</span>}
+      </div>
+      <div className="@lg:divide-y @lg:divide-line">{children}</div>
     </section>
   );
 }
 
 type AccountState =
+  | { status: 'disconnected' }
   | { status: 'checking' }
   | { status: 'connected'; login: string; avatarUrl: string }
   | { status: 'rejected' }
   | { status: 'offline' };
 
-const STATUS_LINE: Record<Exclude<AccountState['status'], 'rejected'>, { text: string; dot: string }> = {
+const STATUS_LINE: Record<AccountState['status'], { text: string; dot: string }> = {
+  disconnected: { text: 'Not connected', dot: 'bg-warning' },
+  rejected: { text: 'Token rejected', dot: 'bg-danger' },
   checking: { text: 'Checking token…', dot: 'bg-subtle' },
-  connected: { text: 'Connected to GitHub', dot: 'bg-success' },
-  offline: { text: "Couldn't reach GitHub", dot: 'bg-warning' },
+  connected: { text: 'Connected', dot: 'bg-success' },
+  offline: { text: 'Unreachable', dot: 'bg-warning' },
 };
 
 // The in-page Settings dialog sends token changes to the extension's settings page instead.
@@ -355,16 +411,8 @@ async function closeTab() {
   if (tab?.id !== undefined) await browser.tabs.remove(tab.id);
 }
 
-/** Who the saved token signs in as, with a form to set, replace or remove it (outside github.com). */
-function Account({ token, onClose }: { token: string; onClose?: () => void }) {
+function useAccount(token: string | null): AccountState {
   const [account, setAccount] = useState<AccountState>({ status: 'checking' });
-  const [editing, setEditing] = useState(forToken);
-  const done = forToken ? closeTab : () => setEditing(false);
-  const toSettingsPage = () => {
-    openSettingsPage();
-    onClose?.();
-  };
-
   useEffect(() => {
     if (!token) return;
     let current = true;
@@ -378,72 +426,38 @@ function Account({ token, onClose }: { token: string; onClose?: () => void }) {
     };
   }, [token]);
 
-  const rejected = !!token && account.status === 'rejected';
-  if (onGitHub && (!token || rejected)) {
-    return (
-      <div className="flex items-center gap-3">
-        <p className="min-w-0 flex-1 text-[12.5px] leading-snug text-muted">
-          {rejected ? <span className="text-danger">GitHub rejected the saved token.</span> : 'No GitHub token yet.'} Tokens are added in
-          Unmerged's settings.
-        </p>
-        <SmallButton onClick={toSettingsPage}>Open settings</SmallButton>
-      </div>
-    );
-  }
-  if (!token || editing || account.status === 'rejected') {
-    return (
-      <TokenForm
-        problem={rejected && !editing ? 'GitHub rejected the saved token.' : undefined}
-        onCancel={editing ? done : undefined}
-        onDisconnect={token ? () => saveToken('') : undefined}
-        onSaved={done}
-      />
-    );
-  }
+  return token === '' ? { status: 'disconnected' } : account;
+}
 
+function Account({ account, setup, onClick }: { account: AccountState; setup: boolean; onClick: () => void }) {
   const line = STATUS_LINE[account.status];
+  const action = setup ? 'Set up token' : 'Manage token';
   return (
-    <div className="flex items-center gap-3">
+    <button type="button" title={action} onClick={onClick} className="flex min-h-[58px] w-full cursor-pointer items-center gap-2.5 border-t border-line px-4 text-left hover:bg-hover @3xl:min-h-[66px]">
       {account.status === 'connected' ? (
         <img src={`${account.avatarUrl}&s=64`} alt="" className="size-8 rounded-full ring-1 ring-line" />
       ) : (
-        <span className={cx('size-8 rounded-full bg-elevated', account.status === 'checking' && 'animate-shimmer')} />
+        <HugeiconsIcon icon={UserIcon} className="size-6 shrink-0 text-muted" />
       )}
-      <div className="min-w-0 flex-1">
-        {account.status === 'connected' ? (
-          <div className="truncate text-[13px] font-medium">{account.login}</div>
-        ) : account.status === 'offline' ? (
-          <div className="text-[13px] font-medium">Token saved</div>
-        ) : (
-          <div className="my-1 h-3 w-20 animate-shimmer rounded bg-elevated" />
-        )}
-        <div className="flex items-center gap-1.5 text-[11.5px] text-subtle">
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[13px] font-medium">{account.status === 'connected' ? account.login : 'GitHub'}</span>
+        <span className="flex items-center gap-1.5 text-[11.5px] text-muted">
           <span className={cx('size-1.5 rounded-full', line.dot)} />
           {line.text}
-        </div>
-      </div>
-      <SmallButton onClick={onGitHub ? toSettingsPage : () => setEditing(true)}>Change token</SmallButton>
-    </div>
-  );
-}
-
-function SmallButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="h-7 shrink-0 cursor-pointer rounded-md border border-line px-2.5 text-[12px] font-medium text-muted transition-colors hover:border-line-strong hover:text-fg"
-    >
-      {children}
+        </span>
+      </span>
+      <HugeiconsIcon icon={Key01Icon} className="size-4 text-muted" />
+      <span className="text-[12px] font-medium text-muted @3xl:sr-only">{action}</span>
     </button>
   );
 }
 
 /** Saving a token, or disconnecting, also drops everything cached for the previous one (see `saveToken`). */
-function TokenForm({ problem, onCancel, onDisconnect, onSaved }: { problem?: string; onCancel?: () => void; onDisconnect?: () => void; onSaved: () => void }) {
+function TokenForm({ inputRef, problem, onCancel, onDisconnect, onSaved }: { inputRef: Ref<HTMLInputElement>; problem?: string; onCancel?: () => void; onDisconnect?: () => void; onSaved: () => void }) {
   const [value, setValue] = useState('');
   return (
     <form
+      className="mb-4 rounded-lg border border-line bg-elevated/50 p-3"
       onSubmit={async (event) => {
         event.preventDefault();
         await saveToken(value.trim());
@@ -461,8 +475,10 @@ function TokenForm({ problem, onCancel, onDisconnect, onSaved }: { problem?: str
         <label className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg border border-line bg-bg px-2.5 transition-colors focus-within:border-accent/60">
           <HugeiconsIcon icon={Key01Icon} className="size-3.5 shrink-0 text-subtle" />
           <input
+            ref={inputRef}
             autoFocus
             type="password"
+            aria-label="GitHub token"
             value={value}
             onChange={(e) => setValue(e.target.value)}
             onKeyDown={(e) => e.key === 'Escape' && onCancel?.()}
@@ -478,7 +494,7 @@ function TokenForm({ problem, onCancel, onDisconnect, onSaved }: { problem?: str
           Save
         </button>
       </div>
-      <div className="mt-2 flex items-center justify-between text-[12px]">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-1 text-[12px]">
         <a href={NEW_TOKEN_URL} target="_blank" rel="noreferrer" className="flex items-center gap-0.5 text-accent hover:underline">
           Create a token <HugeiconsIcon icon={ArrowUpRight01Icon} className="size-3" />
         </a>
@@ -496,61 +512,5 @@ function TokenForm({ problem, onCancel, onDisconnect, onSaved }: { problem?: str
         </span>
       </div>
     </form>
-  );
-}
-
-/** Segmented control; the highlight slides between options. */
-function AppearancePicker({ appearance }: { appearance: Appearance }) {
-  const index = APPEARANCES.findIndex((a) => a.value === appearance);
-  return (
-    <div role="radiogroup" aria-label="Mode" className="relative grid grid-cols-3 rounded-lg border border-line bg-bg p-0.5">
-      <span
-        aria-hidden
-        className="absolute inset-y-0.5 left-0.5 w-[calc((100%-4px)/3)] rounded-md border border-line bg-elevated shadow-sm transition-transform duration-200 ease-out motion-reduce:transition-none"
-        style={{ transform: `translateX(${index * 100}%)` }}
-      />
-      {APPEARANCES.map(({ value, label, icon }) => (
-        <button
-          key={value}
-          type="button"
-          role="radio"
-          aria-checked={appearance === value}
-          onClick={() => appearanceItem.setValue(value)}
-          className={cx(
-            'relative flex h-7 cursor-pointer items-center justify-center gap-1.5 text-[12.5px] font-medium transition-colors [&>svg]:size-3.5',
-            appearance === value ? 'text-fg' : 'text-muted hover:text-fg',
-          )}
-        >
-          {icon}
-          {label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-/** Notion's font picker: each option shows "Ag" in its own font. */
-function FontPicker({ font }: { font: Font }) {
-  return (
-    <div role="radiogroup" aria-label="Font" className="grid grid-cols-3 gap-2">
-      {FONTS.map(({ value, label }) => (
-        <button
-          key={value}
-          type="button"
-          role="radio"
-          aria-checked={font === value}
-          onClick={() => fontItem.setValue(value)}
-          className={cx(
-            'flex cursor-pointer flex-col items-center gap-0.5 rounded-lg border py-2 transition-colors',
-            font === value ? 'border-accent/60 bg-accent/10 text-fg' : 'border-line text-muted hover:bg-hover hover:text-fg',
-          )}
-        >
-          <span data-font={value} className="font-sans text-[22px] leading-tight">
-            Ag
-          </span>
-          <span className="text-[11.5px] font-medium">{label}</span>
-        </button>
-      ))}
-    </div>
   );
 }
