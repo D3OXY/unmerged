@@ -1,9 +1,9 @@
 import { useLayoutEffect, useRef } from 'react';
 import { cx } from '@/lib/cx';
 
-// Thumb x in px on the 40×20 track: a 2px inset on each side of the 16px thumb.
+// Thumb x in px on the 32×18 track: a 2px inset on each side of the 14px thumb.
 const OFF = 2;
-const ON = 22;
+const ON = 16;
 // The spring of Bencho's Liquid toggle (bencho.dev/blocks/liq-toggle).
 const STIFFNESS = 170;
 const DAMPING = 21.5;
@@ -55,12 +55,12 @@ export function Switch({ on }: { on: boolean }) {
   }, [on]);
 
   return (
-    <span className={cx('relative h-5 w-10 shrink-0 rounded-full transition-colors duration-[420ms]', on ? 'bg-accent' : 'bg-line')}>
+    <span className={cx('relative h-[18px] w-8 shrink-0 rounded-full transition-colors duration-[420ms]', on ? 'bg-accent' : 'bg-fg/25')}>
       <span
         ref={thumb}
         className={cx(
-          'absolute top-0.5 left-0 size-4 rounded-full [transition:background-color_420ms,scale_200ms_ease-out] group-hover:group-enabled:scale-[1.035]',
-          on ? 'bg-accent-fg' : 'bg-[color-mix(in_srgb,var(--color-fg)_19%,var(--color-line))]',
+          'absolute top-0.5 left-0 size-3.5 rounded-full [transition:background-color_420ms,scale_200ms_ease-out] group-hover:group-enabled:scale-[1.035]',
+          on ? 'bg-accent-fg' : 'bg-white dark:bg-white/85',
         )}
       />
     </span>
