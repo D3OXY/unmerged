@@ -15,6 +15,7 @@ const TAB_TITLES: Record<Exclude<ProfileTab, 'overview'>, string> = {
   achievements: 'Achievements',
   followers: 'Followers',
   following: 'Following',
+  stars: 'Stars',
 };
 
 /** Frame for a profile's sub-pages (everything but the overview): who it is, and tabs between views. */
@@ -51,7 +52,7 @@ export function ProfileFrame({ login, tab, children }: { login: string; tab: key
           <Tab href={`${base}?tab=achievements`} active={tab === 'achievements'} icon={<HugeiconsIcon icon={Award01Icon} />} label="Achievements" count={achievements.data?.length} />
           <Tab href={`${base}?tab=followers`} active={tab === 'followers'} icon={<HugeiconsIcon icon={UserGroupIcon} />} label="Followers" count={user?.followers.totalCount} />
           <Tab href={`${base}?tab=following`} active={tab === 'following'} icon={<HugeiconsIcon icon={UserIcon} />} label="Following" count={user?.following.totalCount} />
-          <Tab href={`${base}?tab=stars`} icon={<HugeiconsIcon icon={StarIcon} />} label="Stars" count={user?.starredRepositories.totalCount} />
+          <Tab href={`${base}?tab=stars`} active={tab === 'stars'} icon={<HugeiconsIcon icon={StarIcon} />} label="Stars" count={user?.starredRepositories.totalCount} />
         </TabBar>
 
         {children}

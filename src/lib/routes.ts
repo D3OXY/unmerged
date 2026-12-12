@@ -1,10 +1,9 @@
 export type PrTab = 'conversation' | 'commits' | 'checks' | 'files';
 
-/** Profile views Unmerged renders; other `?tab=` values (stars, packages…) stay on GitHub. */
-export type ProfileTab = 'overview' | 'repositories' | 'achievements' | 'followers' | 'following';
-
-const PROFILE_TABS: readonly string[] = ['overview', 'repositories', 'achievements', 'followers', 'following'] satisfies ProfileTab[];
-const isProfileTab = (tab: string): tab is ProfileTab => PROFILE_TABS.includes(tab);
+/** Other profile tabs (packages, projects…) stay on GitHub. */
+export const PROFILE_TABS = ['overview', 'repositories', 'achievements', 'followers', 'following', 'stars'] as const;
+export type ProfileTab = (typeof PROFILE_TABS)[number];
+const isProfileTab = (tab: string): tab is ProfileTab => PROFILE_TABS.some((value) => value === tab);
 
 /** Organization lists Unmerged renders (/orgs/<org>/…); teams, projects, settings… stay on GitHub. */
 export type OrgTab = 'repositories' | 'people';
@@ -130,6 +129,8 @@ export function matchRoute(url: URL): Route | null {
   if (first === 'orgs' && second && (third === 'repositories' || third === 'people') && parts.length === 3) return { kind: 'org', login: second, tab: third };
   if (parts.length === 1 && first && !RESERVED.has(first.toLowerCase())) {
     const tab = url.searchParams.get('tab') || 'overview';
+    // GitHub's opaque cursors address a specific slice of its own results.
+    if (tab === 'stars' && (url.searchParams.has('after') || url.searchParams.has('before'))) return null;
     return isProfileTab(tab) ? { kind: 'profile', login: first, tab } : null;
   }
 

@@ -10,6 +10,7 @@ import { pin, unpin, useIsPinned } from '@/lib/pins';
 import { repoOverviewItem, useStorageItem } from '@/lib/settings';
 import type { RepoView } from '@/lib/routes';
 import { formatCount } from '@/lib/time';
+import { refreshStars } from '@/pages/profile/queries';
 import { Button } from '@/ui/Button';
 import { Menu } from '@/ui/Menu';
 import { Avatar, Pill } from '@/ui/primitives';
@@ -188,6 +189,7 @@ function RepoActions({ repo, queryKey }: { repo: Repo; queryKey: unknown[] }) {
   const star = useMutation({
     mutationFn: (starred: boolean) => gql(starred ? REPO_MUTATIONS.unstar : REPO_MUTATIONS.star, { id: repo.id }),
     onMutate: (starred) => patch({ viewerHasStarred: !starred, stargazerCount: repo.stargazerCount + (starred ? -1 : 1) }),
+    onSuccess: (_, starred) => refreshStars(queryClient, repo.id, starred),
     onError: rollback,
   });
   const watch = useMutation({
@@ -232,6 +234,7 @@ function RepoActions({ repo, queryKey }: { repo: Repo; queryKey: unknown[] }) {
         size="sm"
         variant={repo.viewerHasStarred ? 'secondary' : 'ghost'}
         icon={<HugeiconsIcon icon={StarIcon} className={cx('size-3.5', repo.viewerHasStarred && 'fill-warning text-warning')} />}
+        disabled={star.isPending}
         onClick={() => star.mutate(repo.viewerHasStarred)}
       >
         <span className="@max-3xl:hidden">{repo.viewerHasStarred ? 'Starred' : 'Star'}</span>

@@ -1,6 +1,6 @@
 import type { Browser } from 'wxt/browser';
 import { BOOT_PATH } from './boot';
-import { RESERVED, SEARCH_TYPES, type Route } from './routes';
+import { PROFILE_TABS, RESERVED, SEARCH_TYPES, type Route } from './routes';
 import { surfaceOf, type Surfaces } from './settings';
 
 // The redirect rules that load owned pages on the boot page (see boot.ts), from one table of patterns by route
@@ -54,7 +54,7 @@ const SITE: [Route['kind'], string][] = [
   ['org', `/orgs/${OWNER}/(?:repositories|people)/?${ANY_QUERY}`],
 ];
 const OWNER_PAGES: [Route['kind'], string][] = [
-  ['profile', `/${OWNER}/?${query({ tab: '(?:overview|repositories|achievements|followers|following)' })}`],
+  ['profile', `/${OWNER}/?${query({ tab: `(?:${PROFILE_TABS.join('|')})` })}`],
   ['repo', `/${OWNER}/${REPO}(?:/issues|/pulls)?/?${ANY_QUERY}`],
   ['repo', `/${OWNER}/${REPO}/(?:tree|blob)(?:/${SEGMENT})+/?${ANY_QUERY}`],
   ['repo', `/${OWNER}/${REPO}/commits(?:/${SEGMENT})*/?${ANY_QUERY}`],

@@ -7,6 +7,7 @@ import { runJobsQuery, runsQuery, workflowJobsQuery } from '@/pages/actions/quer
 import { branchIndexQuery } from '@/pages/branches/query';
 import { issueQuery, issueTimelineQuery } from '@/pages/issue/query';
 import { prFilesQuery, prMergeQuery, prQuery, prReviewQuery, prTimelineQuery, prViewedQuery } from '@/pages/pr/query';
+import { profileReposQuery } from '@/pages/profile/queries';
 import { releasesQuery, tagsQuery } from '@/pages/releases/query';
 import { codeSearchQuery, repoSearchQuery, workSearchQuery } from '@/pages/search/queries';
 import { defaultQuery, issueFamilyQuery, prefetchWorkList, repoListQuery, workDetailsQuery, workListQuery, workQueryOf, type ListPage } from '@/pages/work/queries';
@@ -65,6 +66,12 @@ describe('prefetchRoute for lists', () => {
     ['https://github.com/Owner/Repo/issues?q=is:issue+is:closed', repoListQuery('issues'), 'Owner/Repo'],
   ])('starts the page’s list for %s', async (href, fallback, repo) => {
     expect(await prefetchedWorkList(href)).toEqual(workListQuery(workQueryOf(new URL(href), fallback), repo).queryKey);
+  });
+
+  it('prefetches starred repositories separately from owned repositories', () => {
+    const stars = profileReposQuery('D3OXY', 'stars').queryKey;
+    expect(prefetchedListKeys('https://github.com/d3oxy?tab=stars&language=go')).toEqual([stars]);
+    expect(stars).not.toEqual(profileReposQuery('D3OXY').queryKey);
   });
 
   it('starts the nested list when Nest sub-issues is on', async () => {

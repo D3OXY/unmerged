@@ -56,7 +56,7 @@ export function prefetchRoute(client: QueryClient, route: Route, url: URL) {
         return;
       }
       client.prefetchQuery(profileHeadQuery(login));
-      if (tab === 'repositories') client.prefetchInfiniteQuery(profileReposQuery(login));
+      if (tab === 'repositories' || tab === 'stars') client.prefetchInfiniteQuery(profileReposQuery(login, tab));
       if (tab === 'followers' || tab === 'following') client.prefetchInfiniteQuery(followsQuery(login, tab));
       return;
     }

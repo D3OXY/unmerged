@@ -53,7 +53,11 @@ describe('matchRoute', () => {
     ['https://github.com/octocat/', { kind: 'profile', login: 'octocat', tab: 'overview' }],
     ['https://github.com/octocat?tab=', { kind: 'profile', login: 'octocat', tab: 'overview' }],
     ['https://github.com/octocat?tab=repositories', { kind: 'profile', login: 'octocat', tab: 'repositories' }],
-    ['https://github.com/octocat?tab=stars', null],
+    ['https://github.com/D3OXY?tab=stars', { kind: 'profile', login: 'D3OXY', tab: 'stars' }],
+    ['https://github.com/octocat?language=go&tab=stars&sort=updated', { kind: 'profile', login: 'octocat', tab: 'stars' }],
+    ['https://github.com/octocat?tab=stars&after=cursor', null],
+    ['https://github.com/stars/octocat/lists/tools', null],
+    ['https://github.com/octocat?tab=packages', null],
     ['https://github.com/vercel', { kind: 'profile', login: 'vercel', tab: 'overview' }],
 
     // Organization lists

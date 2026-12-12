@@ -120,7 +120,7 @@ function GitHubBanner() {
 
 function ProfileRoute({ login, tab }: { login: string; tab: ProfileTab }) {
   if (tab === 'overview') return <OwnerPage login={login} />;
-  if (tab === 'repositories') return <RepositoriesPage login={login} />;
+  if (tab === 'repositories' || tab === 'stars') return <RepositoriesPage key={tab} login={login} tab={tab} />;
   if (tab === 'achievements') return <AchievementsPage login={login} />;
   return <FollowsPage login={login} tab={tab} />;
 }
