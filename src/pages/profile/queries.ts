@@ -1,8 +1,9 @@
-import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
+import { infiniteQueryOptions, queryOptions, type QueryClient } from '@tanstack/react-query';
 import { gql, restHtml } from '@/github/client';
 import { absolutizeReadme } from '@/github/readme';
 import { REPO_CARD_FIELDS, type RepoCard } from '@/github/types';
-import { persisted } from '@/lib/persist';
+import type { Viewer } from '@/github/viewer';
+import { persisted, viewerKey } from '@/lib/persist';
 import { PR_ROW_FIELDS, type PrRowData } from '@/ui/WorkRow';
 import type { ContributionWeek } from './ContributionGraph';
 
@@ -259,7 +260,27 @@ const REPOS_QUERY = /* GraphQL */ `
   ${REPO_ROW_FIELDS}
 `;
 
+const STARS_QUERY = /* GraphQL */ `
+  query ProfileStars($login: String!, $after: String, $firstPage: Boolean!) {
+    user(login: $login) {
+      isViewer
+      lists(first: 100) @include(if: $firstPage) {
+        nodes { name slug isPrivate createdAt updatedAt items { totalCount } }
+      }
+      starredRepositories(first: 100, after: $after, orderBy: { field: STARRED_AT, direction: DESC }) {
+        totalCount
+        pageInfo { hasNextPage endCursor }
+        nodes { ...RepoRow owner { ... on Sponsorable { hasSponsorsListing } } }
+      }
+    }
+  }
+  ${REPO_ROW_FIELDS}
+`;
+
+export type StarList = { name: string; slug: string; isPrivate: boolean; createdAt: string; updatedAt: string; items: { totalCount: number } };
+
 export type OwnedRepo = RepoCard & {
+  owner?: { hasSponsorsListing: boolean };
   isMirror: boolean;
   isTemplate: boolean;
   viewerHasStarred: boolean;
@@ -270,13 +291,50 @@ export type OwnedRepo = RepoCard & {
 
 type ReposPage = { totalCount: number; pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: OwnedRepo[] };
 
-/** Every repository a user or organization owns, 100 per page. */
-export const profileReposQuery = (login: string) =>
+type Stars = { isViewer: boolean; lists?: { nodes: StarList[] }; starredRepositories: ReposPage };
+type ProfileReposPage = ReposPage & { starLists?: { isViewer: boolean; lists: StarList[] } };
+
+/** Stars arrive most recently starred first. Only the first page asks for the profile's saved lists. */
+export const profileReposQuery = (login: string, tab: 'repositories' | 'stars' = 'repositories') =>
   infiniteQueryOptions({
-    queryKey: ['profile-repos', key(login)],
-    queryFn: async ({ pageParam }) =>
-      (await gql<{ repositoryOwner: { repositories: ReposPage } | null }>(REPOS_QUERY, { login, after: pageParam }, true)).repositoryOwner?.repositories ?? null,
+    queryKey: [tab === 'stars' ? 'profile-stars' : 'profile-repos', key(login)],
+    queryFn: async ({ pageParam: after, signal }): Promise<ProfileReposPage | null> => {
+      if (tab === 'stars') {
+        const { user } = await gql<{ user: Stars | null }>(STARS_QUERY, { login, after, firstPage: after === null }, true, signal);
+        if (!user) return null;
+        const starLists = user.lists && { isViewer: user.isViewer, lists: user.lists.nodes };
+        return { ...user.starredRepositories, starLists };
+      }
+      const { repositoryOwner } = await gql<{ repositoryOwner: { repositories: ReposPage } | null }>(REPOS_QUERY, { login, after }, true, signal);
+      return repositoryOwner?.repositories ?? null;
+    },
     initialPageParam: null as string | null,
     getNextPageParam: (last) => (last?.pageInfo.hasNextPage ? last.pageInfo.endCursor : null),
-    persister: persisted<ReposPage | null>,
+    persister: persisted<ProfileReposPage | null>,
   });
+
+/** A successful unstar removes a row only from the viewer's Stars. Keep the other pages and their cursors. */
+export function refreshStars(client: QueryClient, id: string, wasStarred: boolean) {
+  const viewer = client.getQueryData<Viewer>(viewerKey);
+  if (!viewer) {
+    client.invalidateQueries({ queryKey: ['profile-stars'] });
+    client.invalidateQueries({ queryKey: ['profile-head'] });
+    return;
+  }
+  const { login } = viewer;
+  client.invalidateQueries({ queryKey: profileHeadQuery(login).queryKey });
+  client.invalidateQueries({ queryKey: profileUserQuery(login).queryKey });
+  const { queryKey } = profileReposQuery(login, 'stars');
+  if (wasStarred) {
+    client.setQueryData(queryKey, (data) => data && {
+      ...data,
+      pages: data.pages.map((page) => page && {
+        ...page,
+        totalCount: Math.max(0, page.totalCount - 1),
+        nodes: page.nodes.filter((repo) => repo.id !== id),
+      }),
+    });
+  }
+  // Other profiles keep their rows, but the viewer's star buttons may have changed.
+  client.invalidateQueries({ queryKey: ['profile-stars'], refetchType: 'none' });
+}

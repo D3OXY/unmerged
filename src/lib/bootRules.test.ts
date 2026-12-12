@@ -40,6 +40,7 @@ const BOOTED = [
   '/orgs/acme/repositories?q=x&sort=name',
   '/octocat',
   '/octocat?tab=repositories',
+  '/D3OXY?tab=stars',
   '/vercel/next.js',
   '/o/r/',
   '/o/r/tree/feature/x/src',
