@@ -38,6 +38,7 @@ const BOOTED = [
   '/search?q=react+hooks&type=repositories',
   '/search?type=code&q=useState&p=2',
   '/orgs/acme/repositories?q=x&sort=name',
+  '/settings/organizations',
   '/octocat',
   '/octocat?tab=repositories',
   '/D3OXY?tab=stars',
@@ -74,7 +75,7 @@ const BOOTED = [
 
 // Segments and queries that sit on the edges of `matchRoute`, mixed into the URLs above.
 const SEGMENTS = [
-  ...['settings', 'Settings', 'site', 'orgs', 'issues', 'pulls', 'pull', 'search', 'notifications', 'new', 'choose', 'edit'],
+  ...['settings', 'Settings', 'organizations', 'site', 'orgs', 'issues', 'pulls', 'pull', 'search', 'notifications', 'new', 'choose', 'edit'],
   ...['tree', 'blob', 'commits', 'commit', 'actions', 'workflows', 'runs', 'job', 'attempts', 'usage', 'branches', 'yours', 'overview'],
   ...['graphs', 'contributors', 'releases', 'tags', 'tag', 'latest', 'untagged-1a2b', '%75ntagged-1', 'compare', 'main...dev', 'main..dev'],
   ...['a:b...c', '...dev', 'main...', 'x.diff', 'v1.2.patch', 'ci.yml', 'badge.svg', 'pages', '1', '0', 'abc123', 'abcdef1', '20adf3c.patch', 'abcdef1..1234567', 'abcdef1...1234567'],

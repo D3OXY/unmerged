@@ -51,6 +51,8 @@ export type Route =
   /** A user or an organization: `/<login>` can be either, and only the API knows which. */
   | { kind: 'profile'; login: string; tab: ProfileTab }
   | { kind: 'org'; login: string; tab: OrgTab }
+  /** The organizations you belong to (/settings/organizations). Other settings pages stay on GitHub. */
+  | { kind: 'organizations' }
   | PrRoute
   | IssueRoute
   /**
@@ -126,6 +128,7 @@ export function matchRoute(url: URL): Route | null {
     const filter = (first === 'pulls' ? PULL_FILTERS : ISSUE_FILTERS)[second ?? ''];
     return filter ? { kind: 'work', type: first === 'pulls' ? 'pr' : 'issue', filter, peek: peekOf(url) } : null;
   }
+  if (first === 'settings' && second === 'organizations' && parts.length === 2) return { kind: 'organizations' };
   if (first === 'orgs' && second && (third === 'repositories' || third === 'people') && parts.length === 3) return { kind: 'org', login: second, tab: third };
   if (parts.length === 1 && first && !RESERVED.has(first.toLowerCase())) {
     const tab = url.searchParams.get('tab') || 'overview';

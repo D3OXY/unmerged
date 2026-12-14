@@ -15,6 +15,7 @@ export function surfaceOf(route: Pick<Route, 'kind'>): Surface {
     case 'newIssue':
       return 'issue';
     case 'org':
+    case 'organizations':
       return 'profile';
     case 'branches':
     case 'contributors':
