@@ -52,6 +52,7 @@ const SITE: [Route['kind'], string][] = [
   ['work', `/(?:pulls(?:/(?:assigned|mentioned|review-requested))?|issues(?:/(?:created|assigned|mentioned))?)/?${ANY_QUERY}`],
   ['search', `/search/?${query({ q: VALUE, type: SEARCH_TYPE, s: VALUE, o: VALUE, p: VALUE })}`],
   ['org', `/orgs/${OWNER}/(?:repositories|people)/?${ANY_QUERY}`],
+  ['organizations', `/settings/organizations/?${ANY_QUERY}`],
 ];
 const OWNER_PAGES: [Route['kind'], string][] = [
   ['profile', `/${OWNER}/?${query({ tab: `(?:${PROFILE_TABS.join('|')})` })}`],

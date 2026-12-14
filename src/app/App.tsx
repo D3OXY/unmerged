@@ -12,6 +12,7 @@ import { CommitPage } from '@/pages/commit/CommitPage';
 import { ComparePage } from '@/pages/compare/ComparePage';
 import { HomePage } from '@/pages/home/HomePage';
 import { NotificationsPage } from '@/pages/notifications/NotificationsPage';
+import { OrganizationsPage } from '@/pages/org/OrganizationsPage';
 import { OrgListPage } from '@/pages/org/OrgListPage';
 import { OwnerPage } from '@/pages/org/OrgPage';
 import { AchievementsPage } from '@/pages/profile/AchievementsPage';
@@ -52,6 +53,7 @@ export function App() {
       {route.kind === 'notifications' && <NotificationsPage />}
       {route.kind === 'search' && <SearchPage key={route.q} {...route} />}
       {route.kind === 'profile' && <ProfileRoute key={route.login} login={route.login} tab={route.tab} />}
+      {route.kind === 'organizations' && <OrganizationsPage />}
       {route.kind === 'org' && <OrgListPage key={route.login.toLowerCase()} login={route.login} tab={route.tab} />}
       {route.kind === 'pr' && <PrPage key={`${route.owner}/${route.repo}#${route.number}`} {...route} />}
       {route.kind === 'issue' && <IssuePage key={`${route.owner}/${route.repo}#${route.number}`} {...route} />}

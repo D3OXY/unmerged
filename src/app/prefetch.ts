@@ -10,7 +10,7 @@ import { prefetchHome } from '@/pages/home/queries';
 import { newIssueQuery } from '@/pages/issue/newIssue';
 import { issueQuery, issueTimelineQuery } from '@/pages/issue/query';
 import { notificationsQuery, viewOf } from '@/pages/notifications/queries';
-import { orgPeopleQuery, orgQuery, orgReadmeQuery, orgWorkQuery } from '@/pages/org/queries';
+import { orgPeopleQuery, orgQuery, orgReadmeQuery, orgWorkQuery, viewerOrgsQuery } from '@/pages/org/queries';
 import { prefetchPr, prQuery } from '@/pages/pr/query';
 import { prefetchReleases } from '@/pages/releases/query';
 import {
@@ -64,6 +64,9 @@ export function prefetchRoute(client: QueryClient, route: Route, url: URL) {
       client.prefetchQuery(orgQuery(route.login));
       if (route.tab === 'repositories') client.prefetchInfiniteQuery(profileReposQuery(route.login));
       else client.prefetchInfiniteQuery(orgPeopleQuery(route.login));
+      return;
+    case 'organizations':
+      client.prefetchQuery(viewerOrgsQuery());
       return;
     case 'repo':
       if (route.view === 'issues' || route.view === 'pulls') {

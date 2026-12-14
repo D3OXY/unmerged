@@ -108,3 +108,28 @@ export const orgPeopleQuery = (login: string) =>
     // Infinite queries infer their data type from `persister` too; pin it.
     persister: persisted<PeoplePage | null>,
   });
+
+const VIEWER_ORGS_QUERY = /* GraphQL */ `
+  query ViewerOrgs {
+    viewer {
+      organizations(first: 100) { nodes { id login name avatarUrl viewerCanAdminister } }
+    }
+  }
+`;
+
+/** An organization you belong to; `viewerCanAdminister` marks one you own. */
+export type Membership = { id: string; login: string; name: string | null; avatarUrl: string; viewerCanAdminister: boolean };
+
+/**
+ * The organizations you belong to (/settings/organizations), the first 100 as GitHub lists them. Partial data
+ * keeps the others when an organization's SAML SSO hides one from the token.
+ */
+export const viewerOrgsQuery = () =>
+  queryOptions({
+    queryKey: ['viewer-orgs'],
+    queryFn: async () =>
+      (await gql<{ viewer: { organizations: { nodes: (Membership | null)[] } } }>(VIEWER_ORGS_QUERY, {}, true)).viewer.organizations.nodes.filter(
+        (org) => org !== null,
+      ),
+    persister: persisted,
+  });
