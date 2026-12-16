@@ -12,7 +12,7 @@ const ORG_QUERY = /* GraphQL */ `
   query Org($login: String!) {
     organization(login: $login) {
       login name avatarUrl description websiteUrl location email twitterUsername isVerified
-      viewerIsAMember hasSponsorsListing
+      viewerIsAMember viewerCanAdminister hasSponsorsListing
       repositories(ownerAffiliations: OWNER) { totalCount }
       membersWithRole(first: 24) { totalCount nodes { login name avatarUrl } }
     }
@@ -51,6 +51,7 @@ export type Org = {
   twitterUsername: string | null;
   isVerified: boolean;
   viewerIsAMember: boolean;
+  viewerCanAdminister: boolean;
   hasSponsorsListing: boolean;
   repositories: { totalCount: number };
   /** Public members only, unless you're one. */

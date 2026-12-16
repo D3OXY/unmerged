@@ -7,6 +7,7 @@ import { Button } from '@/ui/Button';
 import { Avatar, Empty, Markdown, Panel, Pill, SectionHeader, Skeleton } from '@/ui/primitives';
 import { Count, Languages, Meta, ProfilePage, ProfileSkeleton, RepoList, RepoTile } from '@/pages/profile/ProfilePage';
 import { profileUserQuery } from '@/pages/profile/queries';
+import { OrgTabs } from './OrgTabs';
 import { orgQuery, orgReadmeQuery, orgWorkQuery, type Org } from './queries';
 
 /**
@@ -38,7 +39,7 @@ function OrgPage({ login }: { login: string }) {
   return (
     <Shell>
       <PageHeader
-        crumbs={[{ label: 'Organizations' }, { label: org?.login ?? login }]}
+        crumbs={[{ label: 'Organizations', href: '/settings/organizations' }, { label: org?.login ?? login }]}
         actions={
           org?.hasSponsorsListing && (
             <Button size="sm" icon={<HugeiconsIcon icon={FavouriteIcon} className="size-3.5 text-[#db61a2]" />} onClick={() => location.assign(`/sponsors/${org.login}`)}>
@@ -52,8 +53,9 @@ function OrgPage({ login }: { login: string }) {
       ) : (
         <div className="mx-auto max-w-[1180px] animate-enter px-6 pt-10 pb-8">
           <OrgHeader org={org} />
+          <OrgTabs login={org.login} org={org} tab="overview" />
 
-          <div className="mt-8 grid gap-8 xl:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="mt-6 grid gap-8 xl:grid-cols-[minmax(0,1fr)_320px]">
             <div className="flex min-w-0 flex-col gap-8">
               {readme.data && (
                 <section>
@@ -93,7 +95,7 @@ function OrgPage({ login }: { login: string }) {
 function OrgHeader({ org }: { org: Org }) {
   const website = org.websiteUrl && (org.websiteUrl.startsWith('http') ? org.websiteUrl : `https://${org.websiteUrl}`);
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+    <div className="grid gap-8 pb-5 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
       <div className="flex min-w-0 flex-col gap-6 sm:flex-row sm:items-start">
         <Avatar src={org.avatarUrl} size={96} square className="ring-4 ring-bg outline outline-line" />
         <div className="min-w-0 flex-1">

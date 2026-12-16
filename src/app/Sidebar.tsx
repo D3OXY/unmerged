@@ -1,6 +1,6 @@
 import { useState, type DragEvent, type ReactNode } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { ArrowDown01Icon, BrowserIcon, Cancel01Icon, CircleDotIcon, ComputerIcon, GitPullRequestIcon, Home01Icon, Moon02Icon, Notification03Icon, PinIcon, Search01Icon, Settings02Icon, SquareLock02Icon, Sun03Icon, UserIcon } from '@hugeicons/core-free-icons';
+import { ArrowDown01Icon, ArrowRight01Icon, BrowserIcon, Cancel01Icon, CircleDotIcon, ComputerIcon, GitPullRequestIcon, Home01Icon, Moon02Icon, Notification03Icon, PinIcon, Search01Icon, Settings02Icon, SquareLock02Icon, Sun03Icon, UserIcon } from '@hugeicons/core-free-icons';
 import { usePinnedRepos, useRecentRepos } from '@/github/repos';
 import { useViewer } from '@/github/viewer';
 import { openClassic } from '@/lib/classic';
@@ -83,7 +83,7 @@ export function Sidebar({ active }: { active?: NavSection }) {
       <div className="-mx-3 min-h-0 flex-1 overflow-y-auto px-3 pb-3 [scrollbar-width:none]">
         <PinnedGroup pins={pins} viewerLogin={viewer?.login} />
 
-        <SidebarGroup title="Repositories">
+        <SidebarGroup title="Repositories" href={viewer && `/${viewer.login}?tab=repositories`}>
           {recentRepos.slice(0, showAll ? undefined : RECENT_SHOWN).map((repo) => (
             <RepoItem key={repo.nameWithOwner} name={repo.nameWithOwner} isPrivate={repo.isPrivate} viewerLogin={viewer?.login} />
           ))}
@@ -99,8 +99,8 @@ export function Sidebar({ active }: { active?: NavSection }) {
           )}
         </SidebarGroup>
 
-        {!!viewer?.organizations.nodes.length && (
-          <SidebarGroup title="Organizations">
+        {viewer && (
+          <SidebarGroup title="Organizations" href="/settings/organizations">
             {viewer.organizations.nodes.map((org) => (
               <NavItem key={org.login} href={`/${org.login}`} icon={<Avatar src={org.avatarUrl} size={16} square />} blur="orgs">
                 {org.login}
@@ -241,10 +241,13 @@ function PinnedGroup({ pins, viewerLogin }: { pins: string[] | null; viewerLogin
   );
 }
 
-function SidebarGroup({ title, children }: { title: string; children: ReactNode }) {
+function SidebarGroup({ title, href, children }: { title: string; href?: string; children: ReactNode }) {
   return (
     <div className="mt-5">
-      <div className="px-2 pb-1 text-[11px] font-medium text-subtle">{title}</div>
+      <a href={href} className="mb-1 flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-subtle hover:bg-hover hover:text-fg">
+        {title}
+        {href && <HugeiconsIcon icon={ArrowRight01Icon} className="size-3" />}
+      </a>
       <div className="flex flex-col gap-px">{children}</div>
     </div>
   );
