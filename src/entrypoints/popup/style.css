@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import '../../ui/tokens.css';
+@import '../../ui/viewTransitions.css';
 
 @font-face {
   font-family: 'Geist';

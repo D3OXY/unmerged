@@ -6,6 +6,7 @@ import { createRoot } from 'react-dom/client';
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { App } from '@/app/App';
 import { installKeyboard } from '@/app/keyboard';
+import { followLink } from '@/app/linkNavigation';
 import { prefetchRoute } from '@/app/prefetch';
 import { appState, authRejected, onApiError, type AppState } from '@/app/state';
 import { GitHubError } from '@/github/client';
@@ -13,10 +14,11 @@ import { takeEarlyAnswers } from '@/github/early';
 import { preloadCode } from '@/lib/diffs';
 import { loadFonts } from '@/lib/fonts';
 import { localCache } from '@/lib/localCache';
-import { emitNavigate, navigate, onNavigate, setOwns } from '@/lib/navigation';
+import { emitNavigate, onNavigate, setOwns } from '@/lib/navigation';
 import { skipStoredResults, trimPersisted, watchLocalEdits, type Seed } from '@/lib/persist';
 import type { Route } from '@/lib/routes';
 import { accountItem, blurredKinds, DEFAULT_PRIVACY, fontItem, privacyItem, type Font, type Privacy } from '@/lib/settings';
+import transitionCss from '@/ui/viewTransitions.css?raw';
 
 // Mirrors of settings in github.com's localStorage, read synchronously before extension storage answers.
 const fontCache = localCache<Font>('unmerged:font');
@@ -123,13 +125,19 @@ function start({ host, seeds, forced, owns, isOwning, sync }: Boot) {
       container = element;
       applyFont();
       applyBlur();
+      const style = document.createElement('style');
+      style.textContent = transitionCss;
+      document.documentElement.append(style);
       const root = createRoot(element);
       root.render(
         <QueryClientProvider client={queryClient}>
           <App />
         </QueryClientProvider>,
       );
-      return () => root.unmount();
+      return () => {
+        style.remove();
+        root.unmount();
+      };
     },
     show(next: AppState) {
       // Hash changes and repeated events resolve to the same state; skip the re-render.
@@ -140,7 +148,7 @@ function start({ host, seeds, forced, owns, isOwning, sync }: Boot) {
       prefetchRoute(queryClient, route, url);
       preloadCode(route);
     },
-    navigate,
+    followLink,
     emitNavigate,
   };
 }

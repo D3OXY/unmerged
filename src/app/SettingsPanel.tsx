@@ -8,6 +8,7 @@ import { saveToken } from '@/lib/persist';
 import { appearanceItem, customThemesItem, DEFAULT_PRIVACY, fontItem, issueSplitItem, isUnpacked, keepFileFiltersItem, nestIssuesItem, NEW_TOKEN_URL, openSettingsPage, privacyItem, repoOverviewItem, repoPulseItem, sidePanelItem, slideToMergeItem, surfacesItem, themeIdItem, TOKEN_HELP_URL, tokenItem, useStorageItem, type Appearance, type Blur, type Font, type KeepFileFilters, type Surface } from '@/lib/settings';
 import { findTheme, paletteOf } from '@/lib/theme';
 import { Switch } from '@/ui/Switch';
+import { viewTransition } from '@/ui/viewTransition';
 import { Logo } from './Logo';
 import { AppearancePreview, Landscape, ListPreview } from './SettingsPreviews';
 import { ThemePicker } from './ThemePicker';
@@ -120,7 +121,7 @@ export function SettingsPanel({ initialPage = 'general', onClose }: { initialPag
               role="tab"
               aria-selected={page === id}
               tabIndex={page === id ? 0 : -1}
-              onClick={() => setPage(id)}
+              onClick={(event) => viewTransition(event.detail > 0 && id !== page && 'settings', () => setPage(id))}
               onKeyDown={(event) => {
                 const next = event.key === 'ArrowRight' || event.key === 'ArrowDown';
                 if (!next && event.key !== 'ArrowLeft' && event.key !== 'ArrowUp') return;
@@ -140,7 +141,7 @@ export function SettingsPanel({ initialPage = 'general', onClose }: { initialPag
             </button>
           ))}
         </nav>
-        <div key={page} role="tabpanel" aria-label={label} className="@container min-h-0 min-w-0 flex-1 scroll-pt-[74px] overflow-y-auto bg-panel px-4 py-4 @3xl:col-start-2 @3xl:row-span-3 @3xl:row-start-1 @3xl:border-l @3xl:border-line @3xl:px-8 @3xl:pt-0">
+        <div key={page} part="settings-content" role="tabpanel" aria-label={label} className="@container min-h-0 min-w-0 flex-1 scroll-pt-[74px] overflow-y-auto bg-panel px-4 py-4 @3xl:col-start-2 @3xl:row-span-3 @3xl:row-start-1 @3xl:border-l @3xl:border-line @3xl:px-8 @3xl:pt-0">
           <h1 className="sticky top-0 z-1 hidden h-[74px] items-center bg-panel text-[22px] font-semibold tracking-tight @lg:flex">{label}</h1>
           {showForm && (
             <TokenForm
@@ -241,7 +242,7 @@ function AppearancePage() {
           {APPEARANCES.map(({ value, label, icon }) => (
             <button
               key={value} type="button" role="radio" aria-checked={appearance === value}
-              onClick={() => appearanceItem.setValue(value)}
+              onClick={(event) => viewTransition(event.detail > 0 && appearance !== value && 'theme', () => appearanceItem.setValue(value))}
               className="flex cursor-pointer flex-col overflow-hidden rounded-lg border border-line bg-elevated/60 hover:border-line-strong aria-checked:border-accent"
             >
               <AppearancePreview value={value} palette={palette} />

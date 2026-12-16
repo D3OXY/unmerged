@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { cx } from '@/lib/cx';
 
 const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
@@ -17,8 +17,13 @@ function trapTab(event: KeyboardEvent, panel: HTMLElement) {
   const last = focusable.at(-1);
   const active = deepActiveElement();
   if (!first || !last) event.preventDefault();
-  else if (event.shiftKey && (active === first || active === panel)) (event.preventDefault(), last.focus());
-  else if (!event.shiftKey && active === last) (event.preventDefault(), first.focus());
+  else if (event.shiftKey && (active === first || active === panel)) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && active === last) {
+    event.preventDefault();
+    first.focus();
+  }
 }
 
 /**
@@ -38,7 +43,7 @@ export function Overlay({
   children,
 }: {
   label: string;
-  onClose: () => void;
+  onClose: (event: PointerEvent | KeyboardEvent) => void;
   className: string;
   panelClassName: string;
   children: ReactNode;
@@ -67,7 +72,7 @@ export function Overlay({
         className={cx('outline-none', panelClassName)}
         onPointerDown={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
-          if (e.key === 'Escape') onClose();
+          if (e.key === 'Escape') onClose(e);
           else if (e.key === 'Tab') trapTab(e, e.currentTarget);
         }}
       >

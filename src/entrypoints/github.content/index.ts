@@ -282,11 +282,13 @@ export default defineContentScript({
         if (!anchor || event.defaultPrevented || isModifiedClick(event) || anchor.target || anchor.hasAttribute('download')) return;
         const url = new URL(anchor.href);
         if (url.origin !== location.origin) return;
-        if (!(shell && path.includes(shell.ui.shadowHost)) && !resolve(url)?.owning) return;
+        const owned = resolve(url)?.owning;
+        if (!(shell && path.includes(shell.ui.shadowHost)) && !owned) return;
         event.preventDefault();
         event.stopImmediatePropagation();
-        const href = anchor.dataset.peek && resolve(url)?.owning ? withPeek(location.href, url.pathname) : url.href;
-        load().then(({ app }) => app.navigate(href));
+        const href = anchor.dataset.peek && owned ? withPeek(location.href, url.pathname) : url.href;
+        const transition = event.detail > 0 && isOwning() && !!owned && !anchor.closest('[data-split-list]');
+        load().then(({ app }) => app.followLink(href, transition, anchor.hasAttribute('data-tab')));
       },
       { capture: true },
     );
@@ -300,7 +302,7 @@ export default defineContentScript({
     });
     ctx.addEventListener(document, 'dblclick', (event) => {
       const anchor = peekLink(event);
-      if (anchor && !isModifiedClick(event) && resolve(new URL(anchor.href))?.owning) shell?.app.navigate(anchor.href);
+      if (anchor && !isModifiedClick(event) && resolve(new URL(anchor.href))?.owning) shell?.app.followLink(anchor.href, isOwning());
     });
   },
 });

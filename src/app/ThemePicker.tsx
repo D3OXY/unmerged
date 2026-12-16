@@ -4,6 +4,7 @@ import { Delete02Icon, PlusSignIcon, Tick02Icon } from '@hugeicons/core-free-ico
 import { cx } from '@/lib/cx';
 import { customThemesItem, themeIdItem } from '@/lib/settings';
 import { DEFAULT_THEME_ID, findTheme, paletteOf, PRESETS, type Colors, type Mode, type Seeds, type Theme } from '@/lib/theme';
+import { viewTransition } from '@/ui/viewTransition';
 
 const MODES: { mode: Mode; label: string }[] = [
   { mode: 'light', label: 'Light' },
@@ -51,7 +52,7 @@ function ThemeCard({ theme, active }: { theme: Theme; active: boolean }) {
       type="button"
       role="radio"
       aria-checked={active}
-      onClick={() => themeIdItem.setValue(theme.id)}
+      onClick={(event) => viewTransition(event.detail > 0 && !active && 'theme', () => themeIdItem.setValue(theme.id))}
       className={cx(
         'flex cursor-pointer flex-col overflow-hidden rounded-lg border text-left transition-colors',
         active ? 'border-accent bg-accent/10' : 'border-line bg-elevated/60 hover:border-line-strong',
