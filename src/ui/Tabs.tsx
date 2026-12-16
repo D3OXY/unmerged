@@ -24,6 +24,7 @@ export function TabBar({ children, trailing, className }: { children: ReactNode;
 export function Tab({ href, peek, active, icon, label, count }: { href: string; peek?: boolean; active?: boolean; icon: ReactNode; label: string; count?: number }) {
   return (
     <a
+      data-tab
       href={href}
       aria-current={active ? 'page' : undefined}
       data-peek={peek || undefined}
@@ -32,7 +33,7 @@ export function Tab({ href, peek, active, icon, label, count }: { href: string; 
       {icon}
       {label}
       {count !== undefined && <span className="rounded-full bg-elevated px-1.5 text-[11px] text-muted tabular-nums">{formatCount(count)}</span>}
-      {active && <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-accent" />}
+      {active && <span part={peek ? 'panel-tab-line' : 'tab-line'} className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-accent" />}
     </a>
   );
 }

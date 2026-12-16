@@ -1,0 +1,33 @@
+/* View transition names must come from the document, even for elements in our shadow root. */
+html[data-u-transition] unmerged-app { --u-enter-duration: 0ms; }
+html[data-u-transition]::view-transition { pointer-events: none; }
+html[data-u-transition]::view-transition-group(*) {
+  animation-duration: 160ms;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+html[data-u-transition="tab"] unmerged-app::part(tab-line) { view-transition-name: u-tab; }
+html[data-u-transition="tab"] unmerged-app::part(panel-tab-line) { view-transition-name: u-panel-tab; }
+
+html[data-u-transition="panel"] unmerged-app::part(side-panel) { view-transition-name: u-panel; }
+html[data-u-transition="panel"]::view-transition-new(u-panel):only-child {
+  animation: u-slide-panel 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+html[data-u-transition="panel"]::view-transition-old(u-panel):only-child {
+  animation: u-close-panel 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes u-slide-panel {
+  from { transform: translateX(100%); }
+}
+@keyframes u-close-panel {
+  to { transform: translateX(100%); }
+}
+
+html[data-u-transition="image"] unmerged-app::part(viewer-image) { view-transition-name: u-image; }
+html[data-u-transition="image"]::view-transition-group(*) { animation-duration: 220ms; }
+html[data-u-transition="image"]::view-transition-group(u-image) { z-index: 1; }
+
+html[data-u-transition="settings"] unmerged-app::part(settings-content),
+html[data-u-transition="settings"] [part="settings-content"] { view-transition-name: u-settings; }
+html[data-u-transition="settings"]::view-transition-old(root) { display: none; }
+html[data-u-transition="settings"]::view-transition-new(root) { animation: none; }

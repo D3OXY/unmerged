@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { ArrowExpand01Icon, Cancel01Icon } from '@hugeicons/core-free-icons';
+import { followLink } from '@/app/linkNavigation';
 import { PageHeader } from '@/app/Shell';
 import { navigate, withPeek } from '@/lib/navigation';
 import type { Peek, PrTab } from '@/lib/routes';
@@ -39,6 +40,7 @@ export function PeekPanel({ peek }: { peek: Peek }) {
     <aside
       key={page}
       data-repo-private={privateRepo || undefined}
+      part="side-panel"
       aria-label="Side panel"
       className="@container sticky top-0 h-screen min-w-0 flex-1 overflow-y-auto overscroll-contain border-l border-line bg-bg max-lg:fixed max-lg:inset-0 max-lg:z-40"
     >
@@ -47,7 +49,7 @@ export function PeekPanel({ peek }: { peek: Peek }) {
         actions={
           <>
             <Button size="icon" variant="ghost" title="Open full screen" aria-label="Open full screen" icon={<HugeiconsIcon icon={ArrowExpand01Icon} className="size-4" />} onClick={() => navigate(page)} />
-            <Button size="icon" variant="ghost" title="Close" aria-label="Close" icon={<HugeiconsIcon icon={Cancel01Icon} className="size-4" />} onClick={() => navigate(withPeek(location.href, null))} />
+            <Button size="icon" variant="ghost" title="Close" aria-label="Close" icon={<HugeiconsIcon icon={Cancel01Icon} className="size-4" />} onClick={(event) => followLink(withPeek(location.href, null), event.detail > 0)} />
           </>
         }
       />

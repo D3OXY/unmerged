@@ -29,11 +29,6 @@ const documentCss = (background: string) => `
   html.${OWNING} > body > * { display: none !important; }
   html.${OWNING} { background: ${background}; overflow-y: auto; scroll-behavior: auto !important; scroll-padding: 0 !important; }
   unmerged-app { display: block; }
-  html.${OWNING}::view-transition-group(root) {
-    animation-duration: 160ms;
-    animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-  html.${OWNING}::view-transition { pointer-events: none; }
 `;
 
 // A mirror of the surfaces in github.com's localStorage, read synchronously before extension storage answers
@@ -292,8 +287,8 @@ export default defineContentScript({
         event.preventDefault();
         event.stopImmediatePropagation();
         const href = anchor.dataset.peek && owned ? withPeek(location.href, url.pathname) : url.href;
-        const transition = event.detail > 0 && isOwning() && !!owned;
-        load().then(({ app }) => app.followLink(href, transition));
+        const transition = event.detail > 0 && isOwning() && !!owned && !anchor.closest('[data-split-list]');
+        load().then(({ app }) => app.followLink(href, transition, anchor.hasAttribute('data-tab')));
       },
       { capture: true },
     );

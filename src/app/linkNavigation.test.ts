@@ -10,7 +10,7 @@ const startViewTransition = vi.fn((update: () => void) => ({
 
 beforeEach(() => {
   history.replaceState(null, '', '/pulls');
-  vi.stubGlobal('document', { startViewTransition });
+  vi.stubGlobal('document', { startViewTransition, documentElement: document.documentElement });
   vi.stubGlobal('matchMedia', () => ({ matches: false }));
 });
 
@@ -36,9 +36,29 @@ it('does not override a history change during capture', async () => {
   expect(location.pathname).toBe('/notifications');
 });
 
-it('keeps side panels, hash changes and keyboard navigation synchronous', () => {
-  followLink('https://github.com/pulls?peek=demo/repo/pull/1', true);
-  expect(location.search).toContain('peek=');
+it('slides the panel on open and close but switches rows immediately', async () => {
+  const open = followLink('https://github.com/pulls?peek=demo/repo/pull/1', true);
+  expect(document.documentElement.dataset.uTransition).toBe('panel');
+  await open;
+  followLink('https://github.com/pulls?peek=demo/repo/pull/2', true);
+  expect(location.search).toContain('pull/2');
+  const close = followLink('https://github.com/pulls', true);
+  expect(document.documentElement.dataset.uTransition).toBe('panel');
+  await close;
+  expect(location.search).toBe('');
+  expect(startViewTransition).toHaveBeenCalledTimes(2);
+  expect(document.documentElement.dataset.uTransition).toBeUndefined();
+});
+
+it('moves the tab underline for a tab click inside an open panel', async () => {
+  history.replaceState(null, '', '/pulls?peek=demo/repo/pull/1');
+  const change = followLink('https://github.com/pulls?peek=demo/repo/pull/1/files', true, true);
+  expect(document.documentElement.dataset.uTransition).toBe('tab');
+  await change;
+  expect(location.search).toContain('/files');
+});
+
+it('keeps hash changes and keyboard navigation synchronous', () => {
   followLink('https://github.com/pulls#top', true);
   expect(location.hash).toBe('#top');
   followLink('https://github.com/issues', false);
@@ -53,7 +73,7 @@ it('navigates immediately with reduced motion or without browser support', () =>
   expect(startViewTransition).not.toHaveBeenCalled();
 
   vi.stubGlobal('matchMedia', () => ({ matches: false }));
-  vi.stubGlobal('document', {});
+  vi.stubGlobal('document', { documentElement: document.documentElement });
   followLink('https://github.com/notifications', true);
   expect(location.pathname).toBe('/notifications');
 });

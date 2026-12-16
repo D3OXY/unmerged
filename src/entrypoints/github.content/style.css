@@ -56,6 +56,19 @@
   filter: none;
 }
 
+/* The page transition already fades in new content. Starting styles run only at mount, so
+   restoring the usual duration after capture doesn't replay the entrance. */
+.u-root .animate-enter {
+  animation: none;
+  transition-property: opacity, transform;
+  transition-duration: var(--u-enter-duration, 220ms);
+  transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  @starting-style {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .u-root *, .u-root *::before, .u-root *::after {
     animation-duration: 1ms !important;

@@ -1,16 +1,31 @@
-import { useEffect, type MouseEvent } from 'react';
+import { useEffect, useLayoutEffect, type MouseEvent } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { ArrowUpRight01Icon, Cancel01Icon } from '@hugeicons/core-free-icons';
+import { cx } from '@/lib/cx';
 import { isModifiedClick } from '@/lib/navigation';
 import { isVideoLink, playerUrl, type PlayerMessage } from '@/lib/player';
 import { createStore } from '@/lib/store';
 import { Overlay } from './Modal';
+import { viewTransition } from './viewTransition';
 
 /** `player` is a linked video: `src` is the player page (src/lib/player.ts), `href` the video. */
 type Media = { kind: 'image' | 'video' | 'player'; src: string; caption: string; href: string };
 
 /** What the viewer shows; null while it's closed. */
-const viewedMedia = createStore<Media | null>(null);
+const viewedMedia = createStore<(Media & { source?: HTMLImageElement }) | null>(null);
+
+/** Transfer the name between the clicked image and the viewer, even when a page repeats an image. */
+async function zoom(source: HTMLImageElement, media: Media | null) {
+  if (media) source.part.add('viewer-image');
+  try {
+    await viewTransition('image', () => {
+      source.part.toggle('viewer-image', !media);
+      viewedMedia.set(media && { ...media, source });
+    });
+  } finally {
+    source.part.remove('viewer-image');
+  }
+}
 
 /** An image or video from Markdown, as large as the window allows, over a dark page (like Discord's). */
 export function MediaViewer() {
@@ -25,14 +40,31 @@ export function MediaViewer() {
     addEventListener('message', onMessage);
     return () => removeEventListener('message', onMessage);
   }, []);
+  // Keep the space in Markdown, but don't show a second copy behind the enlarged image.
+  const source = media?.source;
+  useLayoutEffect(() => {
+    if (!source) return;
+    const visibility = source.style.visibility;
+    source.style.visibility = 'hidden';
+    return () => { source.style.visibility = visibility; };
+  }, [source]);
+
   if (!media) return null;
-  const close = () => viewedMedia.set(null);
+  const close = (pointer: boolean) => {
+    if (pointer && source?.isConnected) return zoom(source, null);
+    viewTransition(false, () => viewedMedia.set(null));
+  };
   // Images show at most their own size; videos (often small phone recordings) fill the window's height.
   const fit = 'max-h-[calc(100vh-112px)] max-w-[calc(100vw-64px)] rounded-lg shadow-2xl shadow-black/60';
 
   return (
-    <Overlay label={media.caption || (media.kind === 'image' ? 'Image' : 'Video')} onClose={close} className="items-center bg-black/85 p-8" panelClassName="flex animate-pop flex-col items-center gap-3">
-      {media.kind === 'image' && <img src={media.src} alt={media.caption} className={`${fit} object-contain`} />}
+    <Overlay
+      label={media.caption || (media.kind === 'image' ? 'Image' : 'Video')}
+      onClose={(event) => close(event.type === 'pointerdown')}
+      className="items-center bg-black/85 p-8"
+      panelClassName={cx('flex flex-col items-center gap-3', media.kind !== 'image' && 'animate-pop')}
+    >
+      {media.kind === 'image' && <img part="viewer-image" src={media.src} alt={media.caption} className={`${fit} object-contain`} />}
       {media.kind === 'video' && <video src={media.src} controls autoPlay className={`${fit} h-[calc(100vh-112px)] bg-black`} />}
       {media.kind === 'player' && (
         <iframe
@@ -48,7 +80,7 @@ export function MediaViewer() {
           Open original
           <HugeiconsIcon icon={ArrowUpRight01Icon} className="size-3.5" />
         </a>
-        <button type="button" onClick={close} aria-label="Close" className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md hover:bg-white/10 hover:text-white">
+        <button type="button" onClick={(event) => close(event.detail > 0)} aria-label="Close" className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md hover:bg-white/10 hover:text-white">
           <HugeiconsIcon icon={Cancel01Icon} className="size-3.5" />
         </button>
       </div>
@@ -81,6 +113,7 @@ export function openMedia(event: MouseEvent) {
   if (!media) return;
   event.preventDefault();
   if (media.kind === 'video') event.target.closest('.u-video')?.querySelector('video')?.pause();
+  if (media.kind === 'image' && event.detail > 0 && event.target instanceof HTMLImageElement) return zoom(event.target, media);
   viewedMedia.set(media);
 }
 

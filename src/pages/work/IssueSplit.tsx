@@ -35,7 +35,7 @@ export function IssueSplit({ items, tree, peek, scoped, byCreated, footer }: { i
   const open = peek ?? (first ? peekAt(new URL(first.url)) : undefined);
   const row = (item: WorkItem, depth: number) => <IssueRow key={item.id} item={item} depth={depth} scoped={scoped} byCreated={byCreated} selected={isPeek(item, open)} />;
   return (
-    <div className="mt-4 grid grid-cols-[minmax(340px,2fr)_minmax(0,3fr)] items-start gap-4">
+    <div data-split-list className="mt-4 grid grid-cols-[minmax(340px,2fr)_minmax(0,3fr)] items-start gap-4">
       <Panel className="animate-enter overflow-hidden">
         {tree ? <IssueTreeRows tree={tree} peek inset={12} row={row} /> : items.map((item) => row(item, 0))}
         {footer}

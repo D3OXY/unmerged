@@ -1,4 +1,4 @@
-import { useState, type DragEvent, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { ArrowDown01Icon, ArrowRight01Icon, BrowserIcon, Cancel01Icon, CircleDotIcon, ComputerIcon, GitPullRequestIcon, Home01Icon, Moon02Icon, Notification03Icon, PinIcon, Search01Icon, Settings02Icon, SquareLock02Icon, Sun03Icon, UserIcon } from '@hugeicons/core-free-icons';
 import { usePinnedRepos, useRecentRepos } from '@/github/repos';
@@ -9,6 +9,7 @@ import { isPinned, pin, unpin } from '@/lib/pins';
 import { matchRoute } from '@/lib/routes';
 import { appearanceItem, pinsItem, useStorageItem, type Appearance, type Blur } from '@/lib/settings';
 import { useUnreadCount } from '@/pages/notifications/queries';
+import { motionAllowed, viewTransition } from '@/ui/viewTransition';
 import { Avatar, Kbd } from '@/ui/primitives';
 import { AccountMenu } from './AccountMenu';
 import { paletteOpen } from './commands';
@@ -141,7 +142,7 @@ function AppearanceButton() {
   return (
     <button
       type="button"
-      onClick={() => appearanceItem.setValue(next)}
+      onClick={(event) => viewTransition(event.detail > 0 && 'theme', () => appearanceItem.setValue(next))}
       title={`Appearance: ${label}`}
       aria-label={`Appearance: ${label}`}
       className="ml-auto flex size-7 cursor-pointer items-center justify-center rounded-md text-subtle hover:bg-hover hover:text-fg [&>svg]:size-3.5"
@@ -177,6 +178,18 @@ function PinnedGroup({ pins, viewerLogin }: { pins: string[] | null; viewerLogin
   const meta = usePinnedRepos(pins);
   const visibility = new Map(meta.data?.map((r) => [r.nameWithOwner.toLowerCase(), r.isPrivate]));
 
+  // Storage publishes the new order after the drop. Measure once on each side of that commit.
+  const positions = useRef(new Map<HTMLElement, number>());
+  useLayoutEffect(() => {
+    const moves = [...positions.current].map(([row, top]) => ({ row, dy: top - row.getBoundingClientRect().top }));
+    positions.current.clear();
+    for (const { row, dy } of moves) {
+      if (dy && row.isConnected) row.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], {
+        duration: 160, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+      });
+    }
+  }, [pins]);
+
   const onDragOver = (event: DragEvent) => {
     if (!acceptsDrop(event)) return;
     event.preventDefault();
@@ -188,7 +201,14 @@ function PinnedGroup({ pins, viewerLogin }: { pins: string[] | null; viewerLogin
   const onDrop = (event: DragEvent) => {
     event.preventDefault();
     const repo = repoFromDrop(event);
-    if (repo && repo !== dropBefore) pin(repo, dropBefore === 'end' ? undefined : (dropBefore ?? undefined));
+    if (repo && repo !== dropBefore) {
+      if (isPinned(pins, repo) && motionAllowed()) {
+        for (const row of event.currentTarget.querySelectorAll<HTMLElement>('[data-pin]')) {
+          positions.current.set(row, row.getBoundingClientRect().top);
+        }
+      }
+      pin(repo, dropBefore === 'end' ? undefined : (dropBefore ?? undefined));
+    }
     setDropBefore(null);
   };
 

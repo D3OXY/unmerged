@@ -18,6 +18,7 @@ import { emitNavigate, onNavigate, setOwns } from '@/lib/navigation';
 import { skipStoredResults, trimPersisted, watchLocalEdits, type Seed } from '@/lib/persist';
 import type { Route } from '@/lib/routes';
 import { accountItem, blurredKinds, DEFAULT_PRIVACY, fontItem, privacyItem, type Font, type Privacy } from '@/lib/settings';
+import transitionCss from '@/ui/viewTransitions.css?raw';
 
 // Mirrors of settings in github.com's localStorage, read synchronously before extension storage answers.
 const fontCache = localCache<Font>('unmerged:font');
@@ -124,13 +125,19 @@ function start({ host, seeds, forced, owns, isOwning, sync }: Boot) {
       container = element;
       applyFont();
       applyBlur();
+      const style = document.createElement('style');
+      style.textContent = transitionCss;
+      document.documentElement.append(style);
       const root = createRoot(element);
       root.render(
         <QueryClientProvider client={queryClient}>
           <App />
         </QueryClientProvider>,
       );
-      return () => root.unmount();
+      return () => {
+        style.remove();
+        root.unmount();
+      };
     },
     show(next: AppState) {
       // Hash changes and repeated events resolve to the same state; skip the re-render.
