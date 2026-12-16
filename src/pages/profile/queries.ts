@@ -11,21 +11,30 @@ import type { ContributionWeek } from './ContributionGraph';
 // another, so the single query took ~1.8 s while each part takes ~0.4 s. The header shows when `user`
 // lands; the other sections fill in as theirs do.
 
+const PROFILE_HEADER = /* GraphQL */ `
+  fragment ProfileHeader on User {
+    login name avatarUrl isViewer
+    repositories(ownerAffiliations: OWNER) { totalCount }
+    followers { totalCount }
+    following { totalCount }
+    starredRepositories { totalCount }
+  }
+`;
+
 const USER_QUERY = /* GraphQL */ `
   query ProfileUser($login: String!) {
     user(login: $login) {
-      id login name avatarUrl bio company location websiteUrl pronouns createdAt
+      ...ProfileHeader
+      id bio company location websiteUrl pronouns createdAt
       status { emojiHTML message }
-      followers { totalCount }
-      following { totalCount }
-      starredRepositories { totalCount }
       sponsors { totalCount }
-      isViewer viewerIsFollowing viewerCanFollow isFollowingViewer hasSponsorsListing
+      viewerIsFollowing viewerCanFollow isFollowingViewer hasSponsorsListing
       isHireable isEmployee isGitHubStar isDeveloperProgramMember isCampusExpert isBountyHunter
       socialAccounts(first: 10) { nodes { provider url displayName } }
       organizations(first: 12) { nodes { login avatarUrl } }
     }
   }
+  ${PROFILE_HEADER}
 `;
 
 const WORK_QUERY = /* GraphQL */ `
@@ -58,11 +67,19 @@ const ACTIVITY_QUERY = /* GraphQL */ `
   ${PR_ROW_FIELDS}
 `;
 
-export type ProfileUser = {
-  id: string;
+export type ProfileHead = {
   login: string;
   name: string | null;
   avatarUrl: string;
+  isViewer: boolean;
+  repositories: { totalCount: number };
+  followers: { totalCount: number };
+  following: { totalCount: number };
+  starredRepositories: { totalCount: number };
+};
+
+export type ProfileUser = ProfileHead & {
+  id: string;
   bio: string | null;
   company: string | null;
   location: string | null;
@@ -70,11 +87,7 @@ export type ProfileUser = {
   pronouns: string | null;
   createdAt: string;
   status: { emojiHTML: string | null; message: string | null } | null;
-  followers: { totalCount: number };
-  following: { totalCount: number };
-  starredRepositories: { totalCount: number };
   sponsors: { totalCount: number };
-  isViewer: boolean;
   viewerIsFollowing: boolean;
   viewerCanFollow: boolean;
   isFollowingViewer: boolean;
@@ -146,26 +159,10 @@ export const profileReadmeQuery = (login: string) =>
 
 const HEAD_QUERY = /* GraphQL */ `
   query ProfileHead($login: String!) {
-    user(login: $login) {
-      login name avatarUrl isViewer
-      repositories(ownerAffiliations: OWNER) { totalCount }
-      followers { totalCount }
-      following { totalCount }
-      starredRepositories { totalCount }
-    }
+    user(login: $login) { ...ProfileHeader }
   }
+  ${PROFILE_HEADER}
 `;
-
-export type ProfileHead = {
-  login: string;
-  name: string | null;
-  avatarUrl: string;
-  isViewer: boolean;
-  repositories: { totalCount: number };
-  followers: { totalCount: number };
-  following: { totalCount: number };
-  starredRepositories: { totalCount: number };
-};
 
 /** Who a sub-page (repositories, followers…) belongs to, with the counts its tabs show. Null for organizations. */
 export const profileHeadQuery = (login: string) =>

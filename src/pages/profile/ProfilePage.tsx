@@ -14,6 +14,7 @@ import { PrStateIcon } from '@/ui/status';
 import type { PrRowData } from '@/ui/WorkRow';
 import { ContributionGraph } from './ContributionGraph';
 import { FollowButton } from './FollowButton';
+import { ProfileTabs } from './ProfileTabs';
 import {
   profileActivityQuery,
   profileReadmeQuery,
@@ -89,8 +90,9 @@ export function ProfilePage({ login }: { login: string }) {
       ) : (
         <div className="mx-auto max-w-[1180px] animate-enter px-6 pt-10 pb-8">
           <ProfileHeader user={user} />
+          <ProfileTabs login={login} user={user} tab="overview" />
 
-          {activity ? <Contributions activity={activity} /> : <Skeleton className="mt-8 h-[214px] rounded-xl" />}
+          {activity ? <Contributions activity={activity} /> : <Skeleton className="mt-6 h-[214px] rounded-xl" />}
 
           <div className="mt-8 grid gap-8 xl:grid-cols-[minmax(0,1fr)_320px]">
             <div className="flex min-w-0 flex-col gap-8">
@@ -114,7 +116,7 @@ export function ProfilePage({ login }: { login: string }) {
                 </section>
               )}
 
-              {work ? <RepoList href={`/${user.login}?tab=repositories`} repositories={work.repositories} /> : <Skeleton className="h-64 rounded-xl" />}
+              {work ? <RepoList title="Source repositories" href={`/${user.login}?tab=repositories`} repositories={work.repositories} /> : <Skeleton className="h-64 rounded-xl" />}
             </div>
 
             <aside className="flex flex-col gap-8">
@@ -154,7 +156,7 @@ export function ProfilePage({ login }: { login: string }) {
 function ProfileHeader({ user }: { user: ProfileUser }) {
   const website = user.websiteUrl && (user.websiteUrl.startsWith('http') ? user.websiteUrl : `https://${user.websiteUrl}`);
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+    <div className="grid gap-8 pb-5 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
       <div className="flex min-w-0 flex-col gap-6 sm:flex-row sm:items-start">
         <Avatar src={user.avatarUrl} size={96} className="ring-4 ring-bg outline outline-line" />
         <div className="min-w-0 flex-1">
@@ -279,7 +281,7 @@ function RepoMeta({ repo, className }: { repo: RepoCard; className?: string }) {
 }
 
 /** The most recently pushed repositories, filterable; `href` is the full list. */
-export function RepoList({ href, repositories }: { href: string; repositories: ProfileWork['repositories'] }) {
+export function RepoList({ title = 'Repositories', href, repositories }: { title?: string; href: string; repositories: ProfileWork['repositories'] }) {
   const [filter, setFilter] = useState('');
   // The 100 most recently pushed are loaded; the first 20 show until a filter searches all of them.
   const repos = useMemo(
@@ -293,7 +295,7 @@ export function RepoList({ href, repositories }: { href: string; repositories: P
   return (
     <section>
       <SectionHeader
-        title="Repositories"
+        title={title}
         count={repositories.totalCount}
         action={
           <a href={href} className="flex items-center gap-1 text-[12px] text-subtle hover:text-fg">
@@ -350,7 +352,7 @@ function Contributions({ activity }: { activity: ProfileActivity }) {
     [c.restrictedContributionsCount, 'private'],
   ] as const;
   return (
-    <Panel className="mt-8 p-5">
+    <Panel className="mt-6 p-5">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
         <h2 className="text-[13px] font-medium">
           {c.contributionCalendar.totalContributions.toLocaleString()} contributions

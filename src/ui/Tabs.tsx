@@ -25,6 +25,7 @@ export function Tab({ href, peek, active, icon, label, count }: { href: string; 
   return (
     <a
       href={href}
+      aria-current={active ? 'page' : undefined}
       data-peek={peek || undefined}
       className={cx('relative flex h-11 shrink-0 items-center gap-2 px-3 text-[13px] transition-colors [&_svg]:size-3.5', active ? 'font-medium text-fg' : 'text-muted hover:text-fg')}
     >

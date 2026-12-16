@@ -1,22 +1,17 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { HugeiconsIcon } from '@hugeicons/react';
-import { Book02Icon, BookOpen01Icon, KanbanIcon, PackageIcon, UserGroupIcon, UserMultipleIcon } from '@hugeicons/core-free-icons';
 import { Shell, PageHeader } from '@/app/Shell';
 import type { OrgTab } from '@/lib/routes';
 import { useTitle } from '@/lib/useTitle';
 import { Button } from '@/ui/Button';
 import { Avatar, Empty, Panel, Skeleton } from '@/ui/primitives';
-import { Tab, TabBar } from '@/ui/Tabs';
 import { PersonRow } from '@/pages/profile/FollowsPage';
 import { RepositoryList } from '@/pages/profile/RepositoriesPage';
+import { OrgTabs } from './OrgTabs';
 import { orgPeopleQuery, orgQuery } from './queries';
 
 const TAB_TITLES: Record<OrgTab, string> = { repositories: 'Repositories', people: 'People' };
 
-/**
- * An organization's repositories or people, under its name and tabs. Projects, packages and teams are tabs
- * too, but those pages stay on GitHub.
- */
+/** An organization's repositories or people. */
 export function OrgListPage({ login, tab }: { login: string; tab: OrgTab }) {
   const { data: org } = useQuery(orgQuery(login));
   const title = TAB_TITLES[tab];
@@ -26,7 +21,7 @@ export function OrgListPage({ login, tab }: { login: string; tab: OrgTab }) {
 
   return (
     <Shell>
-      <PageHeader crumbs={[{ label: 'Organizations' }, { label: name, href: `/${name}` }, { label: title }]} />
+      <PageHeader crumbs={[{ label: 'Organizations', href: '/settings/organizations' }, { label: name, href: `/${name}` }, { label: title }]} />
       <div className="mx-auto max-w-[1080px] px-6 pb-8">
         <div className="flex items-center gap-3 pt-8 pb-5">
           {org ? <Avatar src={org.avatarUrl} size={40} square /> : <Skeleton className="size-10 rounded-md" />}
@@ -38,14 +33,7 @@ export function OrgListPage({ login, tab }: { login: string; tab: OrgTab }) {
           </div>
         </div>
 
-        <TabBar>
-          <Tab href={`/${name}`} icon={<HugeiconsIcon icon={BookOpen01Icon} />} label="Overview" />
-          <Tab href={`/orgs/${name}/repositories`} active={tab === 'repositories'} icon={<HugeiconsIcon icon={Book02Icon} />} label="Repositories" count={org?.repositories.totalCount} />
-          <Tab href={`/orgs/${name}/projects`} icon={<HugeiconsIcon icon={KanbanIcon} />} label="Projects" />
-          <Tab href={`/orgs/${name}/packages`} icon={<HugeiconsIcon icon={PackageIcon} />} label="Packages" />
-          {org?.viewerIsAMember && <Tab href={`/orgs/${name}/teams`} icon={<HugeiconsIcon icon={UserMultipleIcon} />} label="Teams" />}
-          <Tab href={`/orgs/${name}/people`} active={tab === 'people'} icon={<HugeiconsIcon icon={UserGroupIcon} />} label="People" count={org?.membersWithRole.totalCount} />
-        </TabBar>
+        <OrgTabs login={name} org={org} tab={tab} />
 
         {tab === 'repositories' ? <RepositoryList login={login} /> : <PeopleList login={login} />}
       </div>
