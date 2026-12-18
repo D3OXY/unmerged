@@ -16,6 +16,10 @@ type Answer = { status: number; headers: [string, string][]; body: string | null
 
 // Background: the answers a page can take, by request key.
 const kept = new Map<string, Promise<Answer | null>>();
+// Background: requests a page asked for before the background had started them, so the page sent its own. A
+// request that depends on an earlier answer can start sooner in the page (which paints stored data) than in the
+// background; the background's copy would then go out with nobody to take it.
+const missed = new Set<string>();
 let keeping = false;
 // Page: until when its requests ask the background first.
 let takingUntil = 0;
@@ -29,8 +33,12 @@ export async function apiFetch(url: string, init: RequestInit): Promise<Response
     const answer: Answer | null = await browser.runtime.sendMessage({ type: 'early', key: keyOf(url, init) }).catch(() => null);
     if (answer) return new Response(answer.body, { status: answer.status, headers: answer.headers });
   }
+  if (!keeping) return fetch(url, init);
+  const key = keyOf(url, init);
+  // Only the background's own early queries come here; they fail quietly and never retry (see `earlyClient`).
+  if (missed.has(key)) throw new DOMException('The page sent this request itself', 'AbortError');
   const response = fetch(url, init);
-  if (keeping) keep(keyOf(url, init), response);
+  keep(key, response);
   return response;
 }
 
@@ -63,11 +71,20 @@ export function prefetchRequest(message: unknown): { url: URL; depth: PrefetchDe
   return url && { url, depth: 'depth' in message && message.depth === 'first' ? 'first' : 'all' };
 }
 
-/** The background's half of `apiFetch`: the kept answer, once, or null. Returns null for any other message. */
+/**
+ * The background's half of `apiFetch`: the kept answer, once, or null. A request with no answer yet is not sent by
+ * the background for KEEP_MS: the page sends its own. Returns null for any other message.
+ */
 export function answerEarly(message: unknown): Promise<Answer | null> | null {
   if (typeof message !== 'object' || message === null || !('type' in message) || message.type !== 'early') return null;
   if (!('key' in message) || typeof message.key !== 'string') return null;
-  const answer = kept.get(message.key) ?? Promise.resolve(null);
+  const answer = kept.get(message.key);
+  if (!answer) {
+    const { key } = message;
+    missed.add(key);
+    setTimeout(() => missed.delete(key), KEEP_MS);
+    return Promise.resolve(null);
+  }
   kept.delete(message.key);
   return answer;
 }
