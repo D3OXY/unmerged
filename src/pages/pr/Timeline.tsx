@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useInfiniteQuery, type QueryKey } from '@tanstack/react-query';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
@@ -7,9 +7,11 @@ import {
   UndoIcon, Unlink02Icon, SquareUnlock01Icon, Upload01Icon, UserAdd01Icon, UserRemove01Icon, ViewIcon, ViewOffIcon,
 } from '@hugeicons/core-free-icons';
 import type { Actor } from '@/github/types';
+import { useViewer } from '@/github/viewer';
 import { openClassic } from '@/lib/classic';
 import { copy } from '@/lib/clipboard';
 import { cx } from '@/lib/cx';
+import { firstNewItem, LastVisitContext, type LastVisit, type Moment } from '@/lib/lastVisit';
 import { fullDate, timeAgo } from '@/lib/time';
 import { Menu, type MenuOption } from '@/ui/Menu';
 import { Avatar, Markdown, Pill } from '@/ui/primitives';
@@ -44,12 +46,19 @@ export function Timeline({ newest, queryKey, pr }: { newest: TimelinePage; query
   const earlier = useInfiniteQuery({ ...prEarlierTimelineQuery(owner, repo, pr.number), enabled: opened });
   const pages = earlier.data?.pages;
   const { items, more } = useMemo(() => earlierItems(pages ?? [], newest), [pages, newest]);
+  const visit = useContext(LastVisitContext);
+  const login = useViewer().data?.login;
+  const firstNew = useMemo(() => firstNewItem([...items, ...newest.nodes], momentOf, visit, login), [items, newest, visit, login]);
+  const entry = (item: TimelineItem) => (
+    <Fragment key={item.id}>
+      {item === firstNew && visit && <NewSinceVisit visit={visit} />}
+      <TimelineEntry item={item} queryKey={queryKey} pr={pr} />
+    </Fragment>
+  );
   return (
     <div className="relative">
       <div className="absolute top-2 bottom-2 left-[15px] w-px bg-line" />
-      {items.map((item) => (
-        <TimelineEntry key={item.id} item={item} queryKey={queryKey} pr={pr} />
-      ))}
+      {items.map(entry)}
       {more && (
         <EventLine icon={<HugeiconsIcon icon={MoreHorizontalIcon} />}>
           {earlier.error ? <span className="text-danger">{earlier.error.message}</span> : 'Earlier activity is hidden.'}
@@ -63,9 +72,44 @@ export function Timeline({ newest, queryKey, pr }: { newest: TimelinePage; query
           </button>
         </EventLine>
       )}
-      {newest.nodes.map((item) => (
-        <TimelineEntry key={item.id} item={item} queryKey={queryKey} pr={pr} />
-      ))}
+      {newest.nodes.map(entry)}
+    </div>
+  );
+}
+
+/** When a pull request's timeline item happened, and who did it: a commit by its author's date. */
+function momentOf(item: TimelineItem): Moment {
+  switch (item.__typename) {
+    case 'IssueComment':
+      return { at: item.createdAt, by: item.author?.login };
+    case 'PullRequestReview':
+      return { at: item.submittedAt ?? item.createdAt, by: item.author?.login };
+    case 'PullRequestCommit':
+      return { at: item.commit.committedDate, by: item.commit.author?.user?.login };
+    default:
+      return { at: item.createdAt, by: item.actor?.login };
+  }
+}
+
+// Last visits whose divider has scrolled into view: once per visit, not again on each return to the tab.
+const scrolledTo = new WeakSet<LastVisit>();
+
+/**
+ * "New since your last visit", above the first item someone else added since (see `firstNewItem`). The page
+ * scrolls to it once, unless the URL points at a place of its own (`#…`).
+ */
+export function NewSinceVisit({ visit }: { visit: LastVisit }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (scrolledTo.has(visit)) return;
+    scrolledTo.add(visit);
+    if (!location.hash) ref.current?.scrollIntoView({ block: 'center' });
+  }, [visit]);
+  return (
+    <div ref={ref} role="separator" aria-label="New since your last visit" className="relative my-3 flex items-center gap-3 bg-bg text-[11.5px] font-medium text-accent">
+      <span className="h-px flex-1 bg-accent/50" />
+      New since your last visit
+      <span className="h-px flex-1 bg-accent/50" />
     </div>
   );
 }

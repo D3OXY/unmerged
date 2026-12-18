@@ -40,6 +40,11 @@ _Avoid_: Activity cards, stats, insights
 Comment text that the user has not sent yet. It stays after navigation and reload.
 _Avoid_: Unsent comment, pending comment
 
+**Last visit**:
+When the user last saw a pull request or issue in Unmerged, kept on this device. On the next visit, activity
+that someone else added since then shows as new. A visit counts when the user leaves the page or the Side panel.
+_Avoid_: Seen, read, unread (unread is GitHub's, for notifications)
+
 **Pin**:
 A repository that the user keeps in the sidebar's Pinned list.
 _Avoid_: Favorite, bookmark, star (a star is GitHub's)

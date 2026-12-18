@@ -1,3 +1,4 @@
+import { Fragment, useContext } from 'react';
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 import {
   CheckmarkCircle02Icon,
@@ -13,10 +14,12 @@ import {
   UserRemove01Icon,
 } from '@hugeicons/core-free-icons';
 import type { IssueStateReason } from '@/github/types';
+import { useViewer } from '@/github/viewer';
 import { openClassic } from '@/lib/classic';
 import { cx } from '@/lib/cx';
+import { firstNewItem, LastVisitContext, type Moment } from '@/lib/lastVisit';
 import { repoPath } from '@/pages/pr/query';
-import { CommentCard, EventLine } from '@/pages/pr/Timeline';
+import { CommentCard, EventLine, NewSinceVisit } from '@/pages/pr/Timeline';
 import { Pill } from '@/ui/primitives';
 import { IssueIcon, PrStateIcon } from '@/ui/status';
 import { mergeTimeline, notPlanned, type Issue, type IssueTimelineItem, type IssueTimelineItems, type Ref, type RelationEvent } from './query';
@@ -28,6 +31,8 @@ import { mergeTimeline, notPlanned, type Issue, type IssueTimelineItem, type Iss
 export function IssueTimeline({ issue, timeline, failed }: { issue: Issue; timeline?: IssueTimelineItems; failed: boolean }) {
   const { items, hidden } = mergeTimeline(issue.comments.nodes, timeline);
   const here = repoPath(issue);
+  const visit = useContext(LastVisitContext);
+  const firstNew = firstNewItem(items, momentOf, visit, useViewer().data?.login);
   const classic = (
     <button type="button" onClick={openClassic} className="cursor-pointer text-accent hover:underline">
       View in classic
@@ -48,11 +53,17 @@ export function IssueTimeline({ issue, timeline, failed }: { issue: Issue; timel
         )
       )}
       {items.map((item) => (
-        <Entry key={item.id} item={item} issueUrl={issue.url} here={here} />
+        <Fragment key={item.id}>
+          {item === firstNew && visit && <NewSinceVisit visit={visit} />}
+          <Entry item={item} issueUrl={issue.url} here={here} />
+        </Fragment>
       ))}
     </div>
   );
 }
+
+/** When an issue's timeline item happened, and who did it. */
+const momentOf = (item: IssueTimelineItem): Moment => ({ at: item.createdAt, by: item.__typename === 'IssueComment' ? item.author?.login : item.actor?.login });
 
 const CLOSED_AS: Partial<Record<IssueStateReason, string>> = { COMPLETED: ' as completed', NOT_PLANNED: ' as not planned', DUPLICATE: ' as a duplicate' };
 
