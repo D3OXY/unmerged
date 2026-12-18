@@ -69,6 +69,13 @@ describe('viewOf', () => {
     expect(viewOf(info({ blankAllowed: false }), prefillOf('?title=Hi'), false)).toEqual({ choose: true });
   });
 
+  it('opens a YAML issue form by its filename, also one this page can’t show (it offers GitHub’s)', () => {
+    const shown = { name: 'Bug form', about: null, filename: 'bug.yml', spec: { name: 'Bug form', title: '', labels: [], assignees: [], fields: [] } };
+    const unknown = { name: 'Upload', about: null, filename: 'upload.yml', spec: null };
+    expect(viewOf(info({ forms: [shown, unknown] }), prefillOf('?template=Bug.yml'), false)).toEqual({ choose: false, form: shown });
+    expect(viewOf(info({ forms: [shown, unknown] }), prefillOf('?template=upload.yml'), false)).toEqual({ choose: false, form: unknown });
+  });
+
   it('goes straight to the form in a repo without templates', () => {
     expect(viewOf(info({ templates: [] }), prefillOf(''), false)).toEqual({ choose: false });
   });

@@ -9,6 +9,7 @@ import { branchIndexQuery } from '@/pages/branches/query';
 import { issueQuery, issueTimelineQuery } from '@/pages/issue/query';
 import { prFilesQuery, prMergeQuery, prQuery, prReviewQuery, prTimelineQuery, prViewedQuery } from '@/pages/pr/query';
 import { categoriesQuery, discussionQuery, discussionsQuery } from '@/pages/discussions/query';
+import { labelsQuery, milestonesQuery } from '@/pages/labels/query';
 import { profileReposQuery } from '@/pages/profile/queries';
 import { releasesQuery, tagsQuery } from '@/pages/releases/query';
 import { codeSearchQuery, repoSearchQuery, workSearchQuery } from '@/pages/search/queries';
@@ -258,6 +259,23 @@ describe('prefetchRoute for discussions', () => {
 
   it('starts a thread', () => {
     expect(prefetched('https://github.com/o/r/discussions/7', null).keys).toEqual([repoQuery('o', 'r').queryKey, discussionQuery('o', 'r', 7).queryKey]);
+  });
+});
+
+// The labels page reads its search from ?q=, and milestones their state from the route; prefetch must land on the same keys.
+describe('prefetchRoute for labels and milestones', () => {
+  it.each([
+    ['https://github.com/o/r/labels?q=bug', labelsQuery('o', 'r', 'bug').queryKey],
+    ['https://github.com/o/r/milestones?state=closed', milestonesQuery('o', 'r', 'closed').queryKey],
+    ['https://github.com/o/r/milestones', milestonesQuery('o', 'r', 'open').queryKey],
+  ])('starts the page’s list for %s', (href, key) => {
+    const client = new QueryClient();
+    const keys: QueryKey[] = [];
+    vi.spyOn(client, 'prefetchQuery').mockImplementation(async (options) => void keys.push(options.queryKey));
+    vi.spyOn(client, 'prefetchInfiniteQuery').mockImplementation(async (options) => void keys.push(options.queryKey));
+    const url = new URL(href);
+    prefetchRoute(client, matchRoute(url)!, url);
+    expect(keys).toEqual([repoQuery('o', 'r').queryKey, key]);
   });
 });
 

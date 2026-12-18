@@ -91,6 +91,11 @@ export type Route =
   /** One discussion (/discussions/<n>). */
   | { kind: 'discussion'; owner: string; repo: string; number: number }
   /**
+   * A repo's labels (/labels) or milestones (/milestones): one page, a tab each, as on GitHub. `closed`: the
+   * closed milestones (`?state=closed`). The labels' `?q=` is read by the page.
+   */
+  | { kind: 'labels'; owner: string; repo: string; tab: 'labels' | 'milestones'; closed: boolean }
+  /**
    * One release (/releases/tag/<tag>), or with no `tag` the latest (/releases/latest). Tags can contain slashes. A
    * tag without a release shows the tag, as GitHub's page does.
    */
@@ -152,9 +157,9 @@ export function matchRoute(url: URL): Route | null {
     if (third === 'blame' && parts.length > 4) return { kind: 'repo', owner: first, repo: second, view: 'blame', rest: parts.slice(3) };
     if ((third === 'issues' || third === 'pulls') && parts.length === 3) return { kind: 'repo', owner: first, repo: second, view: third, rest: [], peek: peekOf(url) };
     if (third === 'issues' && fourth && /^\d+$/.test(fourth) && parts.length === 4) return { kind: 'issue', owner: first, repo: second, number: Number(fourth) };
-    // YAML issue forms (`?template=bug.yml`) stay on GitHub, which renders them.
+    // `?template=` names a Markdown template or a YAML issue form; the page reads either.
     if (third === 'issues' && fourth === 'new' && (parts.length === 4 || (parts.length === 5 && fifth === 'choose'))) {
-      return /\.ya?ml$/i.test(url.searchParams.get('template') ?? '') ? null : { kind: 'newIssue', owner: first, repo: second, choose: !!fifth, search: url.search };
+      return { kind: 'newIssue', owner: first, repo: second, choose: !!fifth, search: url.search };
     }
     if (third === 'commit' && parts.length === 4 && isSha(fourth)) return { kind: 'commit', owner: first, repo: second, sha: fourth };
     if (third === 'actions' && parts.length === 3) return { kind: 'actions', owner: first, repo: second };
@@ -179,6 +184,9 @@ export function matchRoute(url: URL): Route | null {
       if (parts.length === 5 && fourth === 'categories' && fifth) return { kind: 'discussions', owner: first, repo: second, category: fifth };
     }
     if (third === 'discussions' && fourth && /^\d+$/.test(fourth) && parts.length === 4) return { kind: 'discussion', owner: first, repo: second, number: Number(fourth) };
+    if ((third === 'labels' || third === 'milestones') && parts.length === 3) {
+      return { kind: 'labels', owner: first, repo: second, tab: third, closed: third === 'milestones' && url.searchParams.get('state') === 'closed' };
+    }
     if (third === 'releases' && fourth === 'latest' && parts.length === 4) return { kind: 'release', owner: first, repo: second };
     // A draft has no tag yet: its page (/releases/tag/untagged-<id>) stays GitHub's.
     if (third === 'releases' && fourth === 'tag' && fifth && !fifth.startsWith('untagged-')) return { kind: 'release', owner: first, repo: second, tag: parts.slice(4).join('/') };

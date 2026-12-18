@@ -13,6 +13,7 @@ export type Surfaces = Record<Surface, boolean>;
 export function surfaceOf(route: Pick<Route, 'kind'>): Surface {
   switch (route.kind) {
     case 'newIssue':
+    case 'labels':
       return 'issue';
     case 'org':
     case 'organizations':
