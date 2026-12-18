@@ -10,6 +10,7 @@ import { commitFilesQuery, MAX_COMMIT_FILES } from '@/pages/commit/query';
 import type { DiffSource } from './files/DiffBody';
 import type { PrFile } from './files/FileDiff';
 import type { PickerCommit } from './files/range';
+import { STACK_DEPTH, stackBelow, type StackBase } from './stack';
 
 // The head commit's checks, as the PR header, Conversation tab and merge box show them.
 const ROLLUP = /* GraphQL */ `
@@ -81,12 +82,13 @@ const PR_MERGE_QUERY = prPart(
   commits(last: 1) { totalCount nodes { commit { statusCheckRollup { ${ROLLUP} } } } }`,
 );
 
-// Who reviews and what they said on lines, the linked issues, and the files.
+// Who reviews and what they said on lines, the linked issues, the files, and the PRs below this one in a stack.
 const PR_REVIEW_QUERY = prPart(
   'PullRequestReview',
   '',
   `viewerDidAuthor viewerCanLabel viewerCanAssign viewerCanSubscribe viewerSubscription locked activeLockReason
   baseRepository { defaultBranchRef { name } }
+  ${stackBelow(STACK_DEPTH)}
   milestone { id title url }
   labels(first: 20) { nodes { id name color } }
   assignees(first: 10) { nodes { id login avatarUrl } }
@@ -403,6 +405,8 @@ export type PullRequest = {
   assignees: { nodes: (NonNullable<Actor> & { id: string })[] };
   closingIssuesReferences: { nodes: (IssueRef & { id: string })[] };
   baseRepository: { defaultBranchRef: { name: string } | null } | null;
+  /** The base branch and the open PR it comes from: the PRs below this one in a stack (see stack.ts). */
+  baseRef: StackBase;
   reviewRequests: { nodes: { requestedReviewer: Reviewer | null }[] };
   latestOpinionatedReviews: { nodes: { state: ReviewState; author: (NonNullable<Actor> & { id?: string }) | null }[] };
   /**
@@ -427,7 +431,7 @@ type MergeFields =
   | 'commits';
 type ReviewFields =
   | 'viewerDidAuthor' | 'viewerCanLabel' | 'viewerCanAssign' | 'viewerCanSubscribe' | 'viewerSubscription' | 'locked'
-  | 'activeLockReason' | 'baseRepository' | 'milestone' | 'labels' | 'assignees' | 'closingIssuesReferences'
+  | 'activeLockReason' | 'baseRepository' | 'baseRef' | 'milestone' | 'labels' | 'assignees' | 'closingIssuesReferences'
   | 'reviewRequests' | 'latestOpinionatedReviews' | 'viewerPendingReview' | 'files' | 'reviewThreads';
 
 /**
@@ -559,7 +563,7 @@ const partQuery = <T>(query: string, owner: string, repo: string, number: number
   queryOptions({
     // The version keeps results persisted by an older build (missing newer fields) from rendering.
     // Bump it whenever a part gains fields.
-    queryKey: ['pr', 9, ...prKey(owner, repo, number), ...part],
+    queryKey: ['pr', 10, ...prKey(owner, repo, number), ...part],
     queryFn: () => gql<T>(query, { owner, repo, number }, true),
     persister: persisted,
   });
