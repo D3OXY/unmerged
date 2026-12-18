@@ -3,13 +3,14 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import { ArrowDown02Icon, ArrowUp02Icon, Comment01Icon, FilterIcon } from '@hugeicons/core-free-icons';
 import type { Peek } from '@/lib/routes';
 import { cx } from '@/lib/cx';
-import { timeAgo } from '@/lib/time';
+import { useViewer } from '@/github/viewer';
+import { age, timeAgo } from '@/lib/time';
 import { Menu, type MenuOption } from '@/ui/Menu';
 import { Avatar, Panel, Pill } from '@/ui/primitives';
 import { CheckIcon, IssueIcon, PrStateIcon } from '@/ui/status';
 import { IssueRelations, NewActivityDot, NotLoaded, type Details, type RepoLabel } from '@/ui/WorkRow';
 import { indent, IssueTreeRows } from './IssueTree';
-import { isPeek, qualifierOf, sortOf, SORTS, withQualifier, type PrDetails, type Sort, type WorkDetails, type WorkItem, type WorkType } from './queries';
+import { isPeek, qualifierOf, sortOf, SORTS, waitingSince, withQualifier, type PrDetails, type Sort, type WorkDetails, type WorkItem, type WorkType } from './queries';
 import type { IssueTree } from './tree';
 
 const REVIEWS: MenuOption<string>[] = [
@@ -61,8 +62,20 @@ export function WorkTable({ kind, items, tree, details, q, onQuery, repoLabel, p
   const sort = sortOf(q);
   const setSort = (next: Sort) => onQuery(withQualifier(q, 'sort', `sort:${next}`));
   const byCreated = sort.startsWith('created');
+  const viewer = useViewer().data?.login;
   const row = (item: WorkItem, depth: number) => (
-    <Row key={item.id} item={item} depth={depth} details={details.get(item.id)} prColumns={kind === 'pr'} repoLabel={repoLabel} byCreated={byCreated} peek={peek} selected={isPeek(item, open)} />
+    <Row
+      key={item.id}
+      item={item}
+      depth={depth}
+      details={details.get(item.id)}
+      prColumns={kind === 'pr'}
+      repoLabel={repoLabel}
+      byCreated={byCreated}
+      peek={peek}
+      selected={isPeek(item, open)}
+      viewer={viewer}
+    />
   );
   return (
     <Panel className="mt-4 animate-enter overflow-hidden">
@@ -132,7 +145,7 @@ function HeaderFilter({ label, value, options, onChange, className }: { label: s
  * One row, `depth` levels into a nested list. `prColumns` is whether the table has the pull request columns; an
  * issue in such a table (the search is editable) leaves them empty.
  */
-function Row({ item, depth, details, prColumns, repoLabel, byCreated, peek, selected }: {
+function Row({ item, depth, details, prColumns, repoLabel, byCreated, peek, selected, viewer }: {
   item: WorkItem;
   depth: number;
   details: Details<WorkDetails>;
@@ -141,6 +154,7 @@ function Row({ item, depth, details, prColumns, repoLabel, byCreated, peek, sele
   byCreated: boolean;
   peek: boolean;
   selected: boolean;
+  viewer: string | undefined;
 }) {
   const pr = item.__typename === 'PullRequest' ? item : null;
   const prDetails = details?.__typename === 'PullRequest' ? details : undefined;
@@ -192,7 +206,7 @@ function Row({ item, depth, details, prColumns, repoLabel, byCreated, peek, sele
       </span>
       {prColumns && (
         <>
-          <span className={cx(COL.review, 'items-center gap-2')}>{pr && (prDetails ? <Review pr={prDetails} /> : missing('w-12'))}</span>
+          <span className={cx(COL.review, 'items-center gap-2')}>{pr && (prDetails ? <Review pr={prDetails} viewer={viewer} /> : missing('w-12'))}</span>
           <span className={cx(COL.ci, 'items-center')}>{pr && (prDetails ? <CheckIcon state={prDetails.commits.nodes[0]?.commit.statusCheckRollup?.state} /> : missing('w-3.5'))}</span>
           <span className={cx(COL.size, 'items-center')}>{pr && (prDetails ? <Size pr={prDetails} /> : missing('w-10'))}</span>
         </>
@@ -217,8 +231,12 @@ const DECISIONS = {
   REVIEW_REQUIRED: ['Review', 'text-muted'],
 } as const;
 
-/** The review decision, and the faces behind it: who reviewed, then who's still asked. */
-function Review({ pr }: { pr: PrDetails }) {
+/**
+ * The review decision, and the faces behind it: who reviewed, then who's still asked. When the viewer is asked,
+ * how long the pull request has waited on them takes the decision's place.
+ */
+function Review({ pr, viewer }: { pr: PrDetails; viewer: string | undefined }) {
+  const waiting = waitingSince(pr, viewer);
   const decision = pr.reviewDecision && DECISIONS[pr.reviewDecision];
   const people = [
     ...pr.latestOpinionatedReviews.nodes.flatMap(({ author }) => (author ? [{ name: author.login, avatarUrl: author.avatarUrl }] : [])),
@@ -226,7 +244,13 @@ function Review({ pr }: { pr: PrDetails }) {
   ].slice(0, 3);
   return (
     <>
-      {decision && <span className={cx('text-[12px] font-medium', decision[1])}>{decision[0]}</span>}
+      {waiting ? (
+        <span className="text-[12px] font-medium whitespace-nowrap text-warning" title={`Your review was requested ${timeAgo(waiting)}`}>
+          Waiting {age(waiting)}
+        </span>
+      ) : (
+        decision && <span className={cx('text-[12px] font-medium', decision[1])}>{decision[0]}</span>
+      )}
       {people.length > 0 && (
         <span className="hidden -space-x-1 @3xl:flex" title={people.map((p) => p.name).join(', ')}>
           {people.map((p) => (

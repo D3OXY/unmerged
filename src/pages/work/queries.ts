@@ -176,7 +176,10 @@ const DETAILS_QUERY = /* GraphQL */ `
         id comments { totalCount } reviewDecision additions deletions
         commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
         latestOpinionatedReviews(first: 3) { nodes { author { login avatarUrl } } }
-        reviewRequests(first: 3) { nodes { requestedReviewer { ... on User { login avatarUrl } ... on Team { name avatarUrl } } } }
+        reviewRequests(first: 5) { nodes { requestedReviewer { ... on User { login avatarUrl } ... on Team { name avatarUrl } } } }
+        requested: timelineItems(last: 5, itemTypes: [REVIEW_REQUESTED_EVENT]) {
+          nodes { ... on ReviewRequestedEvent { createdAt requestedReviewer { ... on User { login } } } }
+        }
       }
       ... on Issue { id comments { totalCount } subIssuesSummary { total completed } issueDependenciesSummary { blockedBy } }
     }
@@ -189,7 +192,22 @@ export type PrDetails = { __typename: 'PullRequest'; id: string } & PrRowDetails
     latestOpinionatedReviews: { nodes: { author: Actor }[] };
     // A user or a team; bots and mannequins come back empty.
     reviewRequests: { nodes: { requestedReviewer: { login?: string; name?: string; avatarUrl?: string } | null }[] };
+    /** The latest review requests, oldest first: when each user was asked. */
+    requested: { nodes: { createdAt: string; requestedReviewer: { login?: string } | null }[] };
   };
+
+/**
+ * When `viewer` was asked to review the pull request, if they still are: from the latest request to them. Undefined
+ * when they aren't asked, were asked as part of a team (whose members the list doesn't know), or were asked
+ * before the latest 5 requests.
+ */
+export function waitingSince(pr: Pick<PrDetails, 'reviewRequests' | 'requested'>, viewer: string | undefined) {
+  if (!viewer) return;
+  const me = viewer.toLowerCase();
+  const isMe = (reviewer: { login?: string } | null) => reviewer?.login?.toLowerCase() === me;
+  if (!pr.reviewRequests.nodes.some(({ requestedReviewer }) => isMe(requestedReviewer))) return;
+  return pr.requested.nodes.findLast(({ requestedReviewer }) => isMe(requestedReviewer))?.createdAt;
+}
 /** What a result shows beyond its search fields, by id. */
 export type WorkDetails = PrDetails | ({ __typename: 'Issue'; id: string } & IssueRowDetails);
 
@@ -203,7 +221,8 @@ export const detailChunks = (items: { id: string }[]) =>
 /** The details of a few results (see `detailChunks`). A node GitHub can't give (deleted, or out of reach) is null. */
 export const workDetailsQuery = (ids: string[]) =>
   queryOptions({
-    queryKey: ['work-details', ids],
+    // The version keeps results stored before `requested` was asked for from showing.
+    queryKey: ['work-details', 2, ids],
     queryFn: async ({ signal }) => (await gql<{ nodes: (WorkDetails | null)[] }>(DETAILS_QUERY, { ids }, true, signal)).nodes,
     staleTime: 30_000,
     persister: persisted,
