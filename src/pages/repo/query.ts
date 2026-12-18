@@ -1,4 +1,5 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
+import type { PrefetchDepth } from '@/app/prefetch';
 import { gql, restHtml } from '@/github/client';
 import { absolutizeReadme } from '@/github/readme';
 import { persisted } from '@/lib/persist';
@@ -344,14 +345,25 @@ export const recentPushesQuery = (owner: string, name: string, login: string) =>
     staleTime: 60_000,
   });
 
-/** What a repo URL will show, fetched together: started early (page load, link hover) by src/app/prefetch.ts. */
-export function prefetchRepo(client: QueryClient, owner: string, name: string, view: Extract<RepoView, 'code' | 'commits'>, rest: string[]) {
+/**
+ * What a repo URL will show, fetched together: started early (page load, link hover) by src/app/prefetch.ts. Its
+ * `first` paint is the repo and its content (the README, or a folder's entries, or a file), without the About
+ * sidebar, the Repo pulse and the entries' latest commits.
+ */
+export function prefetchRepo(
+  client: QueryClient,
+  owner: string,
+  name: string,
+  view: Extract<RepoView, 'code' | 'commits'>,
+  rest: string[],
+  depth: PrefetchDepth = 'all',
+) {
   client.prefetchQuery(repoQuery(owner, name));
   if (view === 'commits') {
     if (rest.length) client.prefetchQuery(repoResolveQuery(owner, name, rest));
     return;
   }
-  if (!rest.length) {
+  if (!rest.length && depth === 'all') {
     client.prefetchQuery(repoAboutQuery(owner, name));
     repoPulseItem.getValue().then((show) => {
       if (!show) return;
@@ -374,7 +386,7 @@ export function prefetchRepo(client: QueryClient, owner: string, name: string, v
       // A folder's README doesn't depend on its entries, so it's asked for alongside them.
       if (target.isTree) client.prefetchQuery(repoReadmeQuery(`${owner}/${name}`, target.ref, target.path));
       const object = (await client.fetchQuery(repoContentQuery(owner, name, target.ref, target.path))).repository?.object;
-      if (object?.__typename === 'Tree') client.prefetchQuery(repoEntryCommitsQuery(owner, name, target.ref, target.path, object.entries));
+      if (object?.__typename === 'Tree' && depth === 'all') client.prefetchQuery(repoEntryCommitsQuery(owner, name, target.ref, target.path, object.entries));
     })
     .catch(() => {}); // the page shows the error when it asks
 }

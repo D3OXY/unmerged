@@ -18,7 +18,8 @@ const RELATED = /* GraphQL */ `fragment Related on Issue { __typename id number 
 
 // The first request: the issue, its sidebar and its newest comments, in a third of the full timeline's time.
 // `issueOrPullRequest`: `/issues/<n>` of a pull request is a redirect on GitHub, so the page needs to know.
-const ISSUE_QUERY = /* GraphQL */ `
+// Variables `{ owner, repo, number }`; list rows batch it (src/app/prefetch.ts).
+export const ISSUE_QUERY = /* GraphQL */ `
   ${REF}
   ${COMMENT}
   ${RELATED}

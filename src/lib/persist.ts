@@ -139,7 +139,8 @@ async function read(keys: StorageItemKey[]) {
 }
 
 // `Query.options` has the observer's or fetch's options, `staleTime` included, but its type leaves `staleTime` out.
-function staleTimeOf(query: Query) {
+/** A query's own `staleTime` (with the client's default), resolved for its current data. */
+export function staleTimeOf(query: Query) {
   const { staleTime } = query.options as { staleTime?: StaleTimeFunction };
   return typeof staleTime === 'function' ? staleTime(query) : staleTime;
 }

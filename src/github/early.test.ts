@@ -55,10 +55,13 @@ describe('apiFetch', () => {
 });
 
 describe('prefetchRequest', () => {
-  it('reads the URL that prefetchInBackground sends, and nothing from other messages', async () => {
+  it('reads the URL and depth that prefetchInBackground sends, and nothing from other messages', async () => {
     const received = new Promise<unknown>((done) => fakeBrowser.runtime.onMessage.addListener((message) => void done(message)));
-    early.prefetchInBackground(new URL('https://github.com/o/r/pull/1'));
-    expect(early.prefetchRequest(await received)?.href).toBe('https://github.com/o/r/pull/1');
+    early.prefetchInBackground(new URL('https://github.com/o/r/pull/1'), 'first');
+    const request = early.prefetchRequest(await received);
+    expect(request?.url.href).toBe('https://github.com/o/r/pull/1');
+    expect(request?.depth).toBe('first');
+    expect(early.prefetchRequest({ type: 'prefetch', url: 'https://github.com/o/r' })?.depth).toBe('all');
     expect(early.prefetchRequest({ type: 'early', key: 'k' })).toBeNull();
     expect(early.prefetchRequest({ type: 'prefetch', url: 'not a url' })).toBeNull();
     expect(early.prefetchRequest('reload')).toBeNull();

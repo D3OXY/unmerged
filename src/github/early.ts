@@ -1,4 +1,5 @@
 import { browser } from '#imports';
+import type { PrefetchDepth } from '@/app/prefetch';
 
 // Early requests. On a page we own, the content script can't start a request until GitHub's <head> has arrived
 // (it then calls `window.stop()`, which cancels requests in flight), and the app that makes them loads after
@@ -50,15 +51,16 @@ export function takeEarlyAnswers() {
  * Page, before the app has loaded: asks the background to start the requests of the owned page at `url` (a link
  * the user points at), so they don't wait for the app. The app takes their answers once it starts.
  */
-export function prefetchInBackground(url: URL) {
-  browser.runtime.sendMessage({ type: 'prefetch', url: url.href }).catch(() => {});
+export function prefetchInBackground(url: URL, depth: PrefetchDepth) {
+  browser.runtime.sendMessage({ type: 'prefetch', url: url.href, depth }).catch(() => {});
 }
 
-/** The background's half of `prefetchInBackground`: the URL to prefetch, or null for any other message. */
-export function prefetchRequest(message: unknown): URL | null {
+/** The background's half of `prefetchInBackground`: the URL to prefetch and how much, or null for any other message. */
+export function prefetchRequest(message: unknown): { url: URL; depth: PrefetchDepth } | null {
   if (typeof message !== 'object' || message === null || !('type' in message) || message.type !== 'prefetch') return null;
   if (!('url' in message) || typeof message.url !== 'string') return null;
-  return URL.parse(message.url);
+  const url = URL.parse(message.url);
+  return url && { url, depth: 'depth' in message && message.depth === 'first' ? 'first' : 'all' };
 }
 
 /** The background's half of `apiFetch`: the kept answer, once, or null. Returns null for any other message. */

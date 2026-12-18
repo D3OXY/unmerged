@@ -1,4 +1,4 @@
-import { earlyClient, prefetchRoute } from '@/app/prefetch';
+import { earlyClient, prefetchRoute, type PrefetchDepth } from '@/app/prefetch';
 import { answerCodeSearch } from '@/github/client';
 import { answerEarly, keepEarlyAnswers, prefetchRequest } from '@/github/early';
 import { bootTarget, githubPageRequest } from '@/lib/boot';
@@ -29,7 +29,7 @@ export default defineBackground(() => {
       return true;
     }
     const prefetch = prefetchRequest(message);
-    if (prefetch) prefetchEarly(prefetch);
+    if (prefetch) prefetchEarly(prefetch.url, prefetch.depth);
     const answer = answerCodeSearch(message) ?? answerEarly(message);
     if (!answer) return;
     answer.then(sendResponse);
@@ -68,10 +68,10 @@ export default defineBackground(() => {
  * will leave a page to GitHub (Classic, the homepage while signed out of github.com), and then starts requests
  * that no page takes. The reload that follows (`reloadOnGitHub`) starts none.
  */
-async function prefetchEarly(url: URL) {
+async function prefetchEarly(url: URL, depth?: PrefetchDepth) {
   const route = matchRoute(url);
   if (!route || !((await surfacesItem.getValue())[surfaceOf(route)] ?? true)) return;
-  prefetchRoute(earlyClient(), route, url);
+  prefetchRoute(earlyClient(), route, url, depth);
 }
 
 /** Replaces the boot redirects with those for `surfaces`. Also on every start: an update may change the table. */

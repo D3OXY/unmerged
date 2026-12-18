@@ -1,6 +1,7 @@
 import { QueryClient, type QueryKey } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
+import { gqlBatch } from '@/github/batch';
 import { matchRoute } from '@/lib/routes';
 import { issueSplitItem, nestIssuesItem, repoOverviewItem } from '@/lib/settings';
 import { runJobsQuery, runsQuery, workflowJobsQuery } from '@/pages/actions/query';
@@ -12,8 +13,11 @@ import { releasesQuery, tagsQuery } from '@/pages/releases/query';
 import { codeSearchQuery, repoSearchQuery, workSearchQuery } from '@/pages/search/queries';
 import { defaultQuery, issueFamilyQuery, prefetchWorkList, repoListQuery, workDetailsQuery, workListQuery, workQueryOf, type ListPage } from '@/pages/work/queries';
 import { StatsPending, STATS_RETRY } from '@/pages/repo/pulse';
-import { DEFAULT_REVISION, repoContentQuery, repoHeadCommitQuery, repoReadmeQuery } from '@/pages/repo/query';
-import { earlyClient, prefetchRoute, prefetchVisibleRows, rowsToPrefetch } from './prefetch';
+import { DEFAULT_REVISION, repoAboutQuery, repoContentQuery, repoHeadCommitQuery, repoQuery, repoReadmeQuery } from '@/pages/repo/query';
+import { earlyClient, prefetchRoute, prefetchVisibleRows, rowsToPrefetch, type PrefetchDepth } from './prefetch';
+
+// List rows fetch their first paints in one request.
+vi.mock('@/github/batch', () => ({ gqlBatch: vi.fn() }));
 
 /** The list keys `prefetchRoute` starts for `href`, without fetching anything. */
 function prefetchedListKeys(href: string) {
@@ -153,7 +157,7 @@ describe('prefetchRoute for a repo root', () => {
   const content = repoContentQuery('o', 'r', DEFAULT_REVISION, '').queryKey;
 
   /** The keys started for a repo root, once `last` starts. */
-  function prefetchedRootUntil(last: QueryKey) {
+  function prefetchedRootUntil(last: QueryKey, depth?: PrefetchDepth) {
     const client = new QueryClient();
     const keys: QueryKey[] = [];
     return new Promise<QueryKey[]>((resolve) => {
@@ -164,7 +168,7 @@ describe('prefetchRoute for a repo root', () => {
       vi.spyOn(client, 'prefetchQuery').mockImplementation(async (options) => record(options.queryKey));
       vi.spyOn(client, 'fetchQuery').mockImplementation(async (options) => (record(options.queryKey), { repository: null }));
       const url = new URL('https://github.com/o/r');
-      prefetchRoute(client, matchRoute(url)!, url);
+      prefetchRoute(client, matchRoute(url)!, url, depth);
     });
   }
 
@@ -177,6 +181,28 @@ describe('prefetchRoute for a repo root', () => {
   it('starts the entries with the Overview off', async () => {
     await repoOverviewItem.setValue(false);
     expect(await prefetchedRootUntil(content)).toContainEqual(readme);
+  });
+
+  it('starts only the repo, the latest commit and the README on a hover', async () => {
+    expect(await prefetchedRootUntil(readme, 'first')).toEqual([repoQuery('o', 'r').queryKey, repoHeadCommitQuery('o', 'r').queryKey, readme]);
+    expect(await prefetchedRootUntil(readme)).toContainEqual(repoAboutQuery('o', 'r').queryKey);
+  });
+});
+
+// A hover or keyboard focus often leads to no click: it starts only what the page paints first.
+describe('prefetchRoute on a hover', () => {
+  it.each([
+    ['https://github.com/O/R/pull/7', [prQuery('O', 'R', 7).queryKey]],
+    ['https://github.com/O/R/issues/7', [repoQuery('O', 'R').queryKey, issueQuery('O', 'R', 7).queryKey]],
+  ])('starts only the first paint of %s', (href, expected) => {
+    const client = new QueryClient();
+    const keys: QueryKey[] = [];
+    const record = async (options: { queryKey: QueryKey }) => void keys.push(options.queryKey);
+    vi.spyOn(client, 'prefetchQuery').mockImplementation(record);
+    vi.spyOn(client, 'fetchQuery').mockImplementation(async (options) => (record(options), { repository: null }));
+    const url = new URL(href);
+    prefetchRoute(client, matchRoute(url)!, url, 'first');
+    expect(keys).toEqual(expected);
   });
 });
 
@@ -322,6 +348,8 @@ describe('rowsToPrefetch', () => {
 
 describe('prefetchVisibleRows', () => {
   let report: (entries: { target: Element; isIntersecting: boolean }[]) => void;
+  /** The batches still open, oldest first. */
+  const pending: { resolve: (answers: Record<string, unknown>[]) => void; reject: (error: Error) => void }[] = [];
   beforeEach(() => {
     vi.useFakeTimers();
     vi.stubGlobal('requestIdleCallback', (callback: () => void) => setTimeout(callback));
@@ -338,69 +366,89 @@ describe('prefetchVisibleRows', () => {
       },
     );
   });
-  afterEach(() => {
+  afterEach(async () => {
+    // A batch left open would keep its rows from the next test's batches.
+    for (const { reject } of pending.splice(0)) reject(new Error('test over'));
+    await vi.advanceTimersByTimeAsync(0);
     vi.useRealTimers();
     vi.unstubAllGlobals();
     Reflect.deleteProperty(navigator, 'connection');
   });
 
-  /** A list of pull request rows; `show` reports which are on screen, as a scroll would. Prefetches stay open until `finish`. */
+  /** A list of pull request rows; `show` reports which are on screen, as a scroll would. Each batch stays open until `answer`. */
   function list(count: number) {
     const element = document.createElement('div');
     element.innerHTML = prRows(1, count).map(({ href }) => `<a data-row href="${href}"></a>`).join('');
     const rows = [...element.children];
     const client = new QueryClient();
-    const started: number[] = [];
-    const pending: (() => void)[] = [];
-    vi.spyOn(client, 'prefetchQuery').mockImplementation(({ queryKey }) => {
-      started.push(queryKey.at(-1) as number);
-      return new Promise((done) => pending.push(done));
+    /** The pull request numbers of each batch, in order. */
+    const batches: number[][] = [];
+    vi.mocked(gqlBatch).mockReset().mockImplementation((requests) => {
+      batches.push(requests.map(({ variables }) => variables.number as number));
+      return new Promise((resolve, reject) => pending.push({ resolve, reject }));
     });
     const stop = prefetchVisibleRows(client, element);
     return {
-      started,
+      client,
+      batches,
       stop,
       show: (from: number, to: number) => report(rows.map((target, i) => ({ target, isIntersecting: i + 1 >= from && i + 1 <= to }))),
-      /** Ends the prefetches under way and lets the next ones start. */
-      finish: async () => {
-        pending.splice(0).forEach((done) => done());
+      /** Answers the oldest batch open with one result per row, numbered as its pull request. */
+      answer: async () => {
+        const numbers = batches[batches.length - pending.length]!;
+        pending.shift()!.resolve(numbers.map((number) => ({ repository: { pullRequest: { number } } })));
         await vi.advanceTimersByTimeAsync(0);
       },
     };
   }
 
-  it('starts once the rows on screen settle, two at a time, up to 10', async () => {
-    const { started, show, finish } = list(30);
+  it('fetches up to 10 rows in one request once the rows on screen settle', async () => {
+    const { batches, show } = list(30);
     show(1, 20);
     await vi.advanceTimersByTimeAsync(399);
-    expect(started).toEqual([]);
+    expect(batches).toEqual([]);
     // The settle, then the idle callback.
     await vi.advanceTimersByTimeAsync(10);
-    expect(started).toEqual([1, 2]);
-    for (let i = 0; i < 6; i++) await finish();
-    expect(started).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(batches).toEqual([[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]]);
   });
 
-  it('waits while the rows move, and drops rows that leave the screen', async () => {
-    const { started, show, finish } = list(30);
+  it('waits while the rows move, and takes the rows on screen once they settle', async () => {
+    const { batches, show } = list(30);
     show(1, 20);
     await vi.advanceTimersByTimeAsync(300);
     show(11, 30);
     await vi.advanceTimersByTimeAsync(300);
-    expect(started).toEqual([]);
+    expect(batches).toEqual([]);
     await vi.advanceTimersByTimeAsync(110);
-    expect(started).toEqual([11, 12]);
-    show(0, 0);
-    await finish();
-    expect(started).toEqual([11, 12]);
+    expect(batches).toEqual([[11, 12, 13, 14, 15, 16, 17, 18, 19, 20]]);
+  });
+
+  it('keeps each answer under its row’s own query, unless the row’s page fetched for itself meanwhile', async () => {
+    const { client, show, answer } = list(2);
+    show(1, 2);
+    await vi.advanceTimersByTimeAsync(410);
+    client.setQueryData(prQuery('o', 'r', 2).queryKey, { repository: null });
+    await answer();
+    expect(client.getQueryData(prQuery('o', 'r', 1).queryKey)).toEqual({ repository: { pullRequest: { number: 1 } } });
+    expect(client.getQueryData(prQuery('o', 'r', 2).queryKey)).toEqual({ repository: null });
+  });
+
+  it('does not ask again for rows a request is fetching', async () => {
+    const { batches, show, answer } = list(4);
+    show(1, 2);
+    await vi.advanceTimersByTimeAsync(410);
+    show(1, 4);
+    await vi.advanceTimersByTimeAsync(410);
+    expect(batches).toEqual([[1, 2], [3, 4]]);
+    await answer();
   });
 
   it('stops when the list goes away', async () => {
-    const { started, show, stop } = list(5);
+    const { batches, show, stop } = list(5);
     show(1, 5);
     stop();
     await vi.advanceTimersByTimeAsync(1000);
-    expect(started).toEqual([]);
+    expect(batches).toEqual([]);
   });
 
   it.each([
@@ -409,9 +457,9 @@ describe('prefetchVisibleRows', () => {
     ['a slow connection', () => Object.defineProperty(navigator, 'connection', { value: { effectiveType: '3g' }, configurable: true })],
   ])('does nothing on %s', async (_, set) => {
     set();
-    const { started, show } = list(5);
+    const { batches, show } = list(5);
     show(1, 5);
     await vi.advanceTimersByTimeAsync(1000);
-    expect(started).toEqual([]);
+    expect(batches).toEqual([]);
   });
 });
