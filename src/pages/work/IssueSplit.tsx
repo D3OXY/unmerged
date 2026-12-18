@@ -10,6 +10,7 @@ import { useMedia } from '@/lib/useMedia';
 import { Button } from '@/ui/Button';
 import { Avatar, Panel } from '@/ui/primitives';
 import { IssueIcon, PrStateIcon } from '@/ui/status';
+import { NewActivityDot } from '@/ui/WorkRow';
 import { indent, IssueTreeRows } from './IssueTree';
 import { PeekContent, peekPage, usePrivatePeek } from './PeekPanel';
 import { isPeek, type WorkItem } from './queries';
@@ -62,6 +63,7 @@ function IssueRow({ item, depth, scoped, byCreated, selected }: { item: WorkItem
         selected && 'bg-hover before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-accent',
       )}
     >
+      <NewActivityDot url={item.url} updatedAt={item.updatedAt} />
       {item.__typename === 'PullRequest' ? <PrStateIcon state={item.state} isDraft={item.isDraft} /> : <IssueIcon state={item.state} stateReason={item.stateReason} />}
       {!scoped && (
         <span title={item.repository.nameWithOwner} className="flex shrink-0">

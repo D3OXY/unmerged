@@ -107,6 +107,21 @@ export function NotLoaded({ failed, className }: { failed: boolean; className: s
 }
 
 /**
+ * A dot at the left edge of a pull request's or issue's row (which must be `relative`) when it changed after the
+ * user's Last visit. Every list row shows it: here, the lists' table and the split issue list.
+ */
+export function NewActivityDot({ url, updatedAt }: { url: string; updatedAt: string }) {
+  const visits = useLastVisits();
+  const key = visitKeyOf(url);
+  if (!hasNewActivity(updatedAt, key ? visits?.[key] : undefined)) return null;
+  return (
+    <span className="absolute top-1/2 left-1.5 size-1.5 -translate-y-1/2 rounded-full bg-accent">
+      <span className="sr-only">New activity since your last visit.</span>
+    </span>
+  );
+}
+
+/**
  * One dense, keyboard-focusable line for a PR or issue (Linear's list row). `details` are its comments, and a
  * PR's review and CI, which a list may load after the row. `peek` opens it in the list's side panel on a plain
  * click (new tabs still get its page); `selected` marks the one open there. A dot marks activity since the
@@ -121,9 +136,6 @@ export function WorkRow(
   },
 ) {
   const { item, details, repo = 'name', peek, selected } = row;
-  const visits = useLastVisits();
-  const key = visitKeyOf(item.url);
-  const fresh = hasNewActivity(item.updatedAt, key ? visits?.[key] : undefined);
   const prDetails = details && 'commits' in details ? details : undefined;
   const missing = (className: string) => !details && <NotLoaded failed={details === null} className={className} />;
   return (
@@ -138,11 +150,7 @@ export function WorkRow(
         selected && 'bg-hover before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-accent',
       )}
     >
-      {fresh && (
-        <span className="absolute top-1/2 left-1.5 size-1.5 -translate-y-1/2 rounded-full bg-accent">
-          <span className="sr-only">New activity since your last visit.</span>
-        </span>
-      )}
+      <NewActivityDot url={item.url} updatedAt={item.updatedAt} />
       {row.kind === 'pr' ? <PrStateIcon state={row.item.state} isDraft={row.item.isDraft} /> : <IssueIcon state={row.item.state} stateReason={row.item.stateReason} />}
       <span className={cx('flex shrink-0 gap-1 text-[12px] text-subtle tabular-nums', repo === 'none' ? 'w-14' : repo === 'name' ? 'w-[150px]' : 'w-[220px]')}>
         {repo !== 'none' && <span data-private="repos" className="truncate">{repo === 'full' ? item.repository.nameWithOwner : item.repository.nameWithOwner.split('/')[1]}</span>}
