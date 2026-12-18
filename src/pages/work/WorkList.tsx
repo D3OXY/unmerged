@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useQueries, useQueryClient } from '@tanstack/react-query';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { ArrowDown01Icon, ArrowUpDownIcon, CheckmarkCircle02Icon, CircleDotIcon, Search01Icon } from '@hugeicons/core-free-icons';
@@ -7,6 +7,7 @@ import { prefetchVisibleRows } from '@/app/prefetch';
 import { cx } from '@/lib/cx';
 import type { Peek } from '@/lib/routes';
 import { nestIssuesItem, sidePanelItem, useStorageItem } from '@/lib/settings';
+import { useListRows } from '@/pages/pr/nextReview';
 import { Button } from '@/ui/Button';
 import { Menu, type MenuOption } from '@/ui/Menu';
 import { Empty, Kbd, Panel, Skeleton } from '@/ui/primitives';
@@ -56,6 +57,8 @@ export function WorkList({ kind, fallback, repo, peek }: { kind: WorkType; fallb
   useEffect(() => (rowsRef.current ? prefetchVisibleRows(queryClient, rowsRef.current) : undefined), [queryClient, list.data, tree?.waiting]);
 
   const items = list.data?.pages.flatMap((page) => page.results.nodes) ?? [];
+  // After a review in the side panel, the toast offers the next row.
+  useListRows(useMemo(() => list.data?.pages.flatMap((page) => page.results.nodes.map((item) => item.url)) ?? [], [list.data]));
   // Only the table shows details.
   const details = useWorkDetails(split ? [] : tree ? tree.rows.flatMap((line) => (line.kind === 'item' ? [line.item] : [])) : items);
   const repoLabel = repo ? 'none' : repoLabelFor(items);

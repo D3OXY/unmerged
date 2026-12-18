@@ -8,6 +8,7 @@ import {
   listedState,
   qualifierOf,
   repoListQuery,
+  waitingSince,
   withQualifier,
   workDetailsQuery,
   workQueryOf,
@@ -135,3 +136,22 @@ describe('knownDetails', () => {
   });
 });
 
+
+// "Waiting 3d" in the Review column: only for a direct request to the viewer that still stands.
+describe('waitingSince', () => {
+  const pr = (requested: string[], events: [string, string][]) => ({
+    reviewRequests: { nodes: requested.map((login) => ({ requestedReviewer: { login } })) },
+    requested: { nodes: events.map(([login, createdAt]) => ({ createdAt, requestedReviewer: { login } })) },
+  });
+
+  it('is the latest request to the viewer while they are still asked', () => {
+    expect(waitingSince(pr(['Me', 'ana'], [['me', '2026-12-01'], ['ana', '2026-12-02'], ['me', '2026-12-03']]), 'me')).toBe('2026-12-03');
+  });
+
+  it('is none once the viewer is no longer asked, or was asked as part of a team, or before the latest requests', () => {
+    expect(waitingSince(pr(['ana'], [['me', '2026-12-01']]), 'me')).toBeUndefined();
+    expect(waitingSince({ ...pr([], []), reviewRequests: { nodes: [{ requestedReviewer: { name: 'core' } }] } }, 'me')).toBeUndefined();
+    expect(waitingSince(pr(['me'], [['ana', '2026-12-02']]), 'me')).toBeUndefined();
+    expect(waitingSince(pr(['me'], [['me', '2026-12-01']]), undefined)).toBeUndefined();
+  });
+});

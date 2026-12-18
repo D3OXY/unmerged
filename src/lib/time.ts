@@ -17,6 +17,17 @@ export function timeAgo(iso: string) {
   return 'just now';
 }
 
+const AGE_UNITS: Partial<Record<Intl.RelativeTimeFormatUnit, string>> = { year: 'y', month: 'mo', week: 'w', day: 'd', hour: 'h', minute: 'm' };
+
+/** "3d", "5h", "2mo": how long ago, in the fewest characters. Under a minute is "now". */
+export function age(iso: string) {
+  const seconds = (Date.now() - new Date(iso).getTime()) / 1000;
+  for (const [unit, size] of STEPS) {
+    if (seconds >= size) return `${Math.floor(seconds / size)}${AGE_UNITS[unit]}`;
+  }
+  return 'now';
+}
+
 const dateFormat = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' });
 export const fullDate = (iso: string) => dateFormat.format(new Date(iso));
 
