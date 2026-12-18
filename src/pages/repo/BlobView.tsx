@@ -16,14 +16,14 @@ import { CommitBar } from './TreeView';
 import { repoMarkdownQuery, type LastCommit } from './query';
 import { blameUrl, blobUrl, commitsUrl, editUrl, rawUrl } from './urls';
 
-type Blob = { oid: string; byteSize: number; isBinary: boolean | null; isTruncated: boolean; text: string | null };
+export type Blob = { oid: string; byteSize: number; isBinary: boolean | null; isTruncated: boolean; text: string | null };
 
-const MAX_LINES = 5000;
+export const MAX_LINES = 5000;
 const IMAGE = /\.(png|jpe?g|gif|webp|svg|ico|avif|bmp)$/i;
 const MARKDOWN = /\.(md|markdown|mdx)$/i;
 
 /** "#L10" or "#L10-L20" → [10, 20]. */
-function parseLines(hash: string): [number, number] | null {
+export function parseLines(hash: string): [number, number] | null {
   const m = hash.match(/^#L(\d+)(?:-L(\d+))?$/);
   if (!m) return null;
   const a = Number(m[1]);
@@ -197,7 +197,7 @@ export function BlobView({ nameWithOwner, gitRef, path, blob, lastCommit, commit
   );
 }
 
-function Action({ href, icon, label }: { href: string; icon: ReactNode; label: string }) {
+export function Action({ href, icon, label }: { href: string; icon: ReactNode; label: string }) {
   return (
     <a href={href} className="flex h-7 items-center gap-1.5 rounded-md px-2 hover:bg-hover hover:text-fg [&>svg]:size-3.5">
       {icon}

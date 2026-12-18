@@ -134,7 +134,7 @@ function RepoTabs({ repo, nwo, view }: { repo?: Repo; nwo: string; view: FrameVi
       label: overview ? 'Files' : 'Code',
       href: overview ? treeUrl(nwo, repo?.defaultBranchRef?.name ?? DEFAULT_REVISION) : `/${nwo}`,
       icon: <HugeiconsIcon icon={CodeIcon} />,
-      views: ['code', 'commits', 'branches', 'releases', 'tags'],
+      views: ['code', 'commits', 'blame', 'branches', 'releases', 'tags'],
     },
     { label: 'Issues', href: `/${nwo}/issues`, icon: <HugeiconsIcon icon={CircleDotIcon} />, views: ['issues'], count: repo?.issues.totalCount, show: !!repo?.hasIssuesEnabled },
     { label: 'Pull requests', href: `/${nwo}/pulls`, icon: <HugeiconsIcon icon={GitPullRequestIcon} />, views: ['pulls'], count: repo?.pullRequests.totalCount },

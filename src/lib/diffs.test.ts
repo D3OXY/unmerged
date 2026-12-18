@@ -10,6 +10,7 @@ describe('codeOf', () => {
     ['https://github.com/o/r/compare/main...feature', 'diffs'],
     ['https://github.com/o/r/compare', undefined],
     ['https://github.com/o/r/blob/main/src/index.ts', 'file'],
+    ['https://github.com/o/r/blame/main/src/index.ts', 'file'],
     ['https://github.com/o/r', undefined],
     ['https://github.com/o/r/issues', undefined],
   ])('%s → %s', (url, expected) => {

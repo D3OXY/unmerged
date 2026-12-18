@@ -59,6 +59,7 @@ const OWNER_PAGES: [Route['kind'], string][] = [
   ['repo', `/${OWNER}/${REPO}(?:/issues|/pulls)?/?${ANY_QUERY}`],
   ['repo', `/${OWNER}/${REPO}/(?:tree|blob)(?:/${SEGMENT})+/?${ANY_QUERY}`],
   ['repo', `/${OWNER}/${REPO}/commits(?:/${SEGMENT})*/?${ANY_QUERY}`],
+  ['repo', `/${OWNER}/${REPO}/blame(?:/${SEGMENT}){2,}/?${ANY_QUERY}`],
   ['pr', `/${OWNER}/${REPO}/pull/${NUMBER}(?:/(?:commits|checks|files|changes))?/?${ANY_QUERY}`],
   // Some commits' changes, apart from the tabs: together they compile to more than 2 KB.
   ['pr', `/${OWNER}/${REPO}/pull/${NUMBER}/(?:files|changes)/${SHA}(?:\\.\\.${SHA})?/?${ANY_QUERY}`],

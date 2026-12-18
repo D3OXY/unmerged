@@ -79,6 +79,8 @@ describe('matchRoute', () => {
     ['https://github.com/o/r/tree', null],
     ['https://github.com/o/r/commits', repo('commits')],
     ['https://github.com/o/r/commits/main/src', repo('commits', ['main', 'src'])],
+    ['https://github.com/o/r/blame/feature/x/src/a%20b.ts', repo('blame', ['feature', 'x', 'src', 'a b.ts'])],
+    ['https://github.com/o/r/blame/main', null],
     ['https://github.com/o/r/issues', repo('issues')],
     ['https://github.com/o/r/pulls?q=is:closed', repo('pulls')],
     ['https://github.com/Owner/Repo', { kind: 'repo', owner: 'Owner', repo: 'Repo', view: 'code', rest: [] }],
