@@ -75,6 +75,9 @@ const OWNER_PAGES: [Route['kind'], string][] = [
   ['search', `/${OWNER}/${REPO}/search/?${query({ q: VALUE, type: SEARCH_TYPE })}`],
   ['actions', `/${OWNER}/${REPO}/actions(?:/workflows/(?:${REPO}|[A-Za-z0-9_-]+/${REPO}))?/?${ANY_QUERY}`],
   ['run', `/${OWNER}/${REPO}/actions/runs/${NUMBER}(?:/(?:job|attempts)/[1-9][0-9]*)?/?${ANY_QUERY}`],
+  // A search (?discussions_q=) is GitHub's, so a list takes no query.
+  ['discussions', `/${OWNER}/${REPO}/discussions(?:/categories/${SEGMENT})?/?`],
+  ['discussion', `/${OWNER}/${REPO}/discussions/${NUMBER}/?${ANY_QUERY}`],
   ['branches', `/${OWNER}/${REPO}/branches(?:/(?:yours|active|stale|all))?/?${ANY_QUERY}`],
   ['contributors', `/${OWNER}/${REPO}/graphs/contributors/?${ANY_QUERY}`],
   // Release search (`?q=`) is GitHub's.

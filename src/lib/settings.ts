@@ -5,7 +5,7 @@ import type { Route } from './routes';
 import { DEFAULT_PALETTE, DEFAULT_THEME_ID, findTheme, paletteOf, type Colors, type Palette, type Theme } from './theme';
 
 /** Surfaces Unmerged can take over. Each can be switched off from the popup. */
-export type Surface = 'home' | 'profile' | 'pr' | 'issue' | 'commit' | 'compare' | 'repo' | 'work' | 'notifications' | 'run' | 'search';
+export type Surface = 'home' | 'profile' | 'pr' | 'issue' | 'discussion' | 'commit' | 'compare' | 'repo' | 'work' | 'notifications' | 'run' | 'search';
 
 export type Surfaces = Record<Surface, boolean>;
 
@@ -24,6 +24,8 @@ export function surfaceOf(route: Pick<Route, 'kind'>): Surface {
       return 'repo';
     case 'actions':
       return 'run';
+    case 'discussions':
+      return 'discussion';
     default:
       return route.kind;
   }
@@ -53,7 +55,7 @@ export function openSettingsPage() {
   browser.runtime.sendMessage('open-settings');
 }
 
-export const DEFAULT_SURFACES: Surfaces = { home: true, profile: true, pr: true, issue: true, commit: true, compare: true, repo: true, work: true, notifications: true, run: true, search: true };
+export const DEFAULT_SURFACES: Surfaces = { home: true, profile: true, pr: true, issue: true, discussion: true, commit: true, compare: true, repo: true, work: true, notifications: true, run: true, search: true };
 
 export const surfacesItem = storage.defineItem<Surfaces>('local:surfaces', { fallback: DEFAULT_SURFACES });
 

@@ -13,6 +13,7 @@ import { ISSUE_QUERY, issueQuery, issueTimelineQuery } from '@/pages/issue/query
 import { notificationsQuery, viewOf } from '@/pages/notifications/queries';
 import { orgPeopleQuery, orgQuery, orgReadmeQuery, orgWorkQuery, viewerOrgsQuery } from '@/pages/org/queries';
 import { PR_HEAD_QUERY, prefetchPr, prQuery } from '@/pages/pr/query';
+import { prefetchDiscussions } from '@/pages/discussions/query';
 import { prefetchReleases } from '@/pages/releases/query';
 import {
   followsQuery,
@@ -110,6 +111,10 @@ export function prefetchRoute(client: QueryClient, route: Route, url: URL, depth
     case 'contributors':
       client.prefetchQuery(repoQuery(route.owner, route.repo));
       client.prefetchQuery(contributorsQuery(route.owner, route.repo));
+      return;
+    case 'discussions':
+    case 'discussion':
+      prefetchDiscussions(client, route);
       return;
     case 'releases':
     case 'release':

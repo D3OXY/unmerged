@@ -84,6 +84,13 @@ export type Route =
   /** A repo's releases (/releases) or tags (/tags): one page, a tab each. */
   | { kind: 'releases'; owner: string; repo: string; tab: 'releases' | 'tags' }
   /**
+   * A repo's discussions (/discussions), or one category's (/discussions/categories/<slug>). A search
+   * (`?discussions_q=`) stays GitHub's.
+   */
+  | { kind: 'discussions'; owner: string; repo: string; category?: string }
+  /** One discussion (/discussions/<n>). */
+  | { kind: 'discussion'; owner: string; repo: string; number: number }
+  /**
    * One release (/releases/tag/<tag>), or with no `tag` the latest (/releases/latest). Tags can contain slashes. A
    * tag without a release shows the tag, as GitHub's page does.
    */
@@ -167,6 +174,11 @@ export function matchRoute(url: URL): Route | null {
     if (third === 'graphs' && fourth === 'contributors' && parts.length === 4) return { kind: 'contributors', owner: first, repo: second };
     // GitHub's release search (`?q=`) stays GitHub's.
     if ((third === 'releases' || third === 'tags') && parts.length === 3 && !url.searchParams.has('q')) return { kind: 'releases', owner: first, repo: second, tab: third };
+    if (third === 'discussions' && !url.searchParams.has('discussions_q')) {
+      if (parts.length === 3) return { kind: 'discussions', owner: first, repo: second };
+      if (parts.length === 5 && fourth === 'categories' && fifth) return { kind: 'discussions', owner: first, repo: second, category: fifth };
+    }
+    if (third === 'discussions' && fourth && /^\d+$/.test(fourth) && parts.length === 4) return { kind: 'discussion', owner: first, repo: second, number: Number(fourth) };
     if (third === 'releases' && fourth === 'latest' && parts.length === 4) return { kind: 'release', owner: first, repo: second };
     // A draft has no tag yet: its page (/releases/tag/untagged-<id>) stays GitHub's.
     if (third === 'releases' && fourth === 'tag' && fifth && !fifth.startsWith('untagged-')) return { kind: 'release', owner: first, repo: second, tag: parts.slice(4).join('/') };

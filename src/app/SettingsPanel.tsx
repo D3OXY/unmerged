@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
-import { Analytics01Icon, ArrowUpRight01Icon, Book02Icon, Building03Icon, CheckListIcon, CircleDotIcon, ComputerIcon, DashboardSquare01Icon, FilterIcon, GitCommitHorizontalIcon, GitCompareIcon, GitMergeIcon, GitPullRequestIcon, Cancel01Icon, ReloadIcon, Tick02Icon, ViewIcon, Home01Icon, Key01Icon, Mail01Icon, Moon02Icon, Notification03Icon, PaintBoardIcon, PlayIcon, Search01Icon, Settings02Icon, SquareLock02Icon, Sun03Icon, UserIcon, ViewOffSlashIcon } from '@hugeicons/core-free-icons';
+import { Analytics01Icon, ArrowUpRight01Icon, Book02Icon, Building03Icon, CheckListIcon, CircleDotIcon, ComputerIcon, DashboardSquare01Icon, FilterIcon, GitCommitHorizontalIcon, GitCompareIcon, GitMergeIcon, GitPullRequestIcon, Cancel01Icon, ReloadIcon, Tick02Icon, ViewIcon, Home01Icon, Key01Icon, Mail01Icon, MessageMultiple02Icon, Moon02Icon, Notification03Icon, PaintBoardIcon, PlayIcon, Search01Icon, Settings02Icon, SquareLock02Icon, Sun03Icon, UserIcon, ViewOffSlashIcon } from '@hugeicons/core-free-icons';
 import { browser } from '#imports';
 import { GitHubError, rest } from '@/github/client';
 import { cx } from '@/lib/cx';
@@ -20,6 +20,7 @@ const SURFACES: Record<Surface, { label: string; path: string; icon: ReactNode }
   work: { label: 'Pull request & issue lists', path: '/pulls, /issues', icon: <HugeiconsIcon icon={CheckListIcon} /> },
   pr: { label: 'Pull requests', path: '…/pull/42', icon: <HugeiconsIcon icon={GitPullRequestIcon} /> },
   issue: { label: 'Issues', path: '…/issues/42', icon: <HugeiconsIcon icon={CircleDotIcon} /> },
+  discussion: { label: 'Discussions', path: '…/discussions/42', icon: <HugeiconsIcon icon={MessageMultiple02Icon} /> },
   commit: { label: 'Commits', path: '…/commit/5e7a8f2', icon: <HugeiconsIcon icon={GitCommitHorizontalIcon} /> },
   compare: { label: 'Compare & new pull request', path: '…/compare/main...fix', icon: <HugeiconsIcon icon={GitCompareIcon} /> },
   run: { label: 'Actions', path: '…/actions', icon: <HugeiconsIcon icon={PlayIcon} /> },
