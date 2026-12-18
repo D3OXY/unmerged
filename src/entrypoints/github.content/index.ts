@@ -106,6 +106,9 @@ export default defineContentScript({
     // after the response starts, about when this script runs anyway. The background started the page's first
     // requests when the navigation started, and the page takes their answers (see github/early.ts). Leaving
     // our pages for one of GitHub's reloads (see sync).
+    // Only an HTML page is stopped. For a path that ends in .json or .js, GitHub sends the boot page's 404 as
+    // JSON, and Chrome shows it in its JSON viewer: stopped there, the tab never paints a frame again. A JSON or
+    // text 404 is a few bytes, so there is nothing to stop.
     let stopped = false;
     const headParsed = new Promise<void>((done) => {
       if (document.body) return done();
@@ -116,7 +119,7 @@ export default defineContentScript({
       });
       observer.observe(html, { childList: true });
     });
-    if (initial?.owning) {
+    if (initial?.owning && document.contentType === 'text/html') {
       await headParsed;
       if (resolve(new URL(location.href))?.owning) {
         window.stop();
