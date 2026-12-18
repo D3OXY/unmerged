@@ -26,11 +26,12 @@ export const useRepo = (owner: string, name: string) => useQuery(repoQuery(owner
  * The tab a frame marks active: a repo route's view, or a page of ours under one of GitHub's tabs. `overview`
  * is the repo's root with the Overview setting on.
  */
-type FrameView = RepoView | 'overview' | 'actions' | 'branches' | 'contributors' | 'releases' | 'tags';
+type FrameView = RepoView | 'overview' | 'discussions' | 'actions' | 'branches' | 'contributors' | 'releases' | 'tags';
 
 const LIST_TITLES: Partial<Record<FrameView, string>> = {
   issues: 'Issues',
   pulls: 'Pull requests',
+  discussions: 'Discussions',
   actions: 'Actions',
   branches: 'Branches',
   contributors: 'Contributors',
@@ -138,7 +139,7 @@ function RepoTabs({ repo, nwo, view }: { repo?: Repo; nwo: string; view: FrameVi
     },
     { label: 'Issues', href: `/${nwo}/issues`, icon: <HugeiconsIcon icon={CircleDotIcon} />, views: ['issues'], count: repo?.issues.totalCount, show: !!repo?.hasIssuesEnabled },
     { label: 'Pull requests', href: `/${nwo}/pulls`, icon: <HugeiconsIcon icon={GitPullRequestIcon} />, views: ['pulls'], count: repo?.pullRequests.totalCount },
-    { label: 'Discussions', href: `/${nwo}/discussions`, icon: <HugeiconsIcon icon={MessageMultiple02Icon} />, show: !!repo?.hasDiscussionsEnabled },
+    { label: 'Discussions', href: `/${nwo}/discussions`, icon: <HugeiconsIcon icon={MessageMultiple02Icon} />, views: ['discussions'], show: !!repo?.hasDiscussionsEnabled },
     { label: 'Actions', href: `/${nwo}/actions`, icon: <HugeiconsIcon icon={PlayIcon} />, views: ['actions'] },
     { label: 'Wiki', href: `/${nwo}/wiki`, icon: <HugeiconsIcon icon={BookOpen01Icon} />, show: !!repo?.hasWikiEnabled },
     { label: 'Insights', href: `/${nwo}/pulse`, icon: <HugeiconsIcon icon={Analytics01Icon} />, views: ['contributors'] },

@@ -84,6 +84,13 @@ export type Route =
   /** A repo's releases (/releases) or tags (/tags): one page, a tab each. */
   | { kind: 'releases'; owner: string; repo: string; tab: 'releases' | 'tags' }
   /**
+   * A repo's discussions (/discussions), or one category's (/discussions/categories/<slug>). A search
+   * (`?discussions_q=`) stays GitHub's.
+   */
+  | { kind: 'discussions'; owner: string; repo: string; category?: string }
+  /** One discussion (/discussions/<n>). */
+  | { kind: 'discussion'; owner: string; repo: string; number: number }
+  /**
    * A repo's labels (/labels) or milestones (/milestones): one page, a tab each, as on GitHub. `closed`: the
    * closed milestones (`?state=closed`). The labels' `?q=` is read by the page.
    */
@@ -172,6 +179,11 @@ export function matchRoute(url: URL): Route | null {
     if (third === 'graphs' && fourth === 'contributors' && parts.length === 4) return { kind: 'contributors', owner: first, repo: second };
     // GitHub's release search (`?q=`) stays GitHub's.
     if ((third === 'releases' || third === 'tags') && parts.length === 3 && !url.searchParams.has('q')) return { kind: 'releases', owner: first, repo: second, tab: third };
+    if (third === 'discussions' && !url.searchParams.has('discussions_q')) {
+      if (parts.length === 3) return { kind: 'discussions', owner: first, repo: second };
+      if (parts.length === 5 && fourth === 'categories' && fifth) return { kind: 'discussions', owner: first, repo: second, category: fifth };
+    }
+    if (third === 'discussions' && fourth && /^\d+$/.test(fourth) && parts.length === 4) return { kind: 'discussion', owner: first, repo: second, number: Number(fourth) };
     if ((third === 'labels' || third === 'milestones') && parts.length === 3) {
       return { kind: 'labels', owner: first, repo: second, tab: third, closed: third === 'milestones' && url.searchParams.get('state') === 'closed' };
     }

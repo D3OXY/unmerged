@@ -8,6 +8,7 @@ import { runJobsQuery, runsQuery, workflowJobsQuery } from '@/pages/actions/quer
 import { branchIndexQuery } from '@/pages/branches/query';
 import { issueQuery, issueTimelineQuery } from '@/pages/issue/query';
 import { prFilesQuery, prMergeQuery, prQuery, prReviewQuery, prTimelineQuery, prViewedQuery } from '@/pages/pr/query';
+import { categoriesQuery, discussionQuery, discussionsQuery } from '@/pages/discussions/query';
 import { labelsQuery, milestonesQuery } from '@/pages/labels/query';
 import { profileReposQuery } from '@/pages/profile/queries';
 import { releasesQuery, tagsQuery } from '@/pages/releases/query';
@@ -228,6 +229,36 @@ describe('prefetchRoute for a blame', () => {
       repoContentQuery('o', 'r', 'main', 'src/a.ts').queryKey,
       repoBlameQuery('o', 'r', 'main', 'src/a.ts').queryKey,
     ]);
+  });
+});
+
+// Discussion pages read their list (by category id) and their thread; prefetch must land on the same keys.
+describe('prefetchRoute for discussions', () => {
+  function prefetched(href: string, categories: unknown) {
+    const client = new QueryClient();
+    const keys: QueryKey[] = [];
+    const record = async (options: { queryKey: QueryKey }) => void keys.push(options.queryKey);
+    vi.spyOn(client, 'prefetchQuery').mockImplementation(record);
+    vi.spyOn(client, 'prefetchInfiniteQuery').mockImplementation(record);
+    const fetched = new Promise<void>((resolve) =>
+      vi.spyOn(client, 'fetchQuery').mockImplementation(async (options) => (record(options), setTimeout(resolve), categories)),
+    );
+    const url = new URL(href);
+    prefetchRoute(client, matchRoute(url)!, url);
+    return { keys, fetched };
+  }
+
+  it('starts all discussions at once, and a category’s once its id is known', async () => {
+    const all = prefetched('https://github.com/o/r/discussions', []);
+    await all.fetched;
+    expect(all.keys).toEqual([repoQuery('o', 'r').queryKey, discussionsQuery('o', 'r', null).queryKey, categoriesQuery('o', 'r').queryKey]);
+    const one = prefetched('https://github.com/o/r/discussions/categories/q-a', [{ id: 'C1', slug: 'q-a' }]);
+    await one.fetched;
+    expect(one.keys).toEqual([repoQuery('o', 'r').queryKey, categoriesQuery('o', 'r').queryKey, discussionsQuery('o', 'r', 'C1').queryKey]);
+  });
+
+  it('starts a thread', () => {
+    expect(prefetched('https://github.com/o/r/discussions/7', null).keys).toEqual([repoQuery('o', 'r').queryKey, discussionQuery('o', 'r', 7).queryKey]);
   });
 });
 
