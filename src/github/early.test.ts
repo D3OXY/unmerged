@@ -43,14 +43,31 @@ describe('apiFetch', () => {
     expect(network).toHaveBeenCalledOnce();
     expect([taken.status, taken.headers.get('x-ratelimit-remaining'), await taken.json()]).toEqual([200, '42', { data: 1 }]);
 
-    await early.apiFetch(URL_, init('a'));
-    expect(network).toHaveBeenCalledTimes(2);
+    // Taken: a second page asking finds nothing. (Asked here directly: this copy also keeps answers, as no page does.)
+    expect(await early.answerEarly({ type: 'early', key: early.keyOf(URL_, init('a')) })).toBeNull();
   });
 
   it('makes the request itself when the background has no answer for it', async () => {
     early.takeEarlyAnswers();
     expect(await (await early.apiFetch(URL_, init('a'))).json()).toEqual({ data: 1 });
     expect(network).toHaveBeenCalledOnce();
+  });
+
+  // A request that waits on an earlier answer can start in the page before the background has started it.
+  it('does not send in the background a request that a page asked for too soon, for KEEP_MS', async () => {
+    vi.useFakeTimers();
+    try {
+      // The page asks first, finds nothing, and sends its own.
+      expect(await early.answerEarly({ type: 'early', key: early.keyOf(URL_, init('a')) })).toBeNull();
+      early.keepEarlyAnswers();
+      await expect(early.apiFetch(URL_, init('a'))).rejects.toThrow('The page sent this request itself');
+      expect(network).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(15_000);
+      await early.apiFetch(URL_, init('a'));
+      expect(network).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
