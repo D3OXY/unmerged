@@ -44,6 +44,7 @@ import {
   type PrWithMerge,
 } from './query';
 import { SlideToMerge } from './SlideToMerge';
+import { StackBar } from './StackBar';
 import { usePrMutation } from './usePrMutation';
 
 type Props = { owner: string; repo: string; number: number; tab: PrTab; range?: string };
@@ -263,6 +264,7 @@ function PrView({ loaded, tab, range, queryKey, poll, panel }: {
           <BranchChip name={pr.isCrossRepository && pr.headRepositoryOwner ? `${pr.headRepositoryOwner.login}:${pr.headRefName}` : pr.headRefName} />
           <span className="text-subtle">· {timeAgo(pr.createdAt)}</span>
         </div>
+        {loaded.review && <StackBar pr={loaded.review} panel={panel} />}
       </div>
 
       <TabBar
