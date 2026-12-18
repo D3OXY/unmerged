@@ -18,8 +18,8 @@ export function loadDiffs(): Promise<DiffsApi> {
 }
 
 /**
- * What a route opens on: diffs (Files changed, a commit, a comparison), a file in a repo, or neither. A repo
- * route can't tell a file from a folder, so folders count as files.
+ * What a route opens on: diffs (Files changed, a commit, a comparison), a file in a repo (or its blame), or neither.
+ * A repo route can't tell a file from a folder, so folders count as files.
  */
 export function codeOf(route: Route): 'diffs' | 'file' | undefined {
   switch (route.kind) {
@@ -30,7 +30,7 @@ export function codeOf(route: Route): 'diffs' | 'file' | undefined {
     case 'compare':
       return route.head ? 'diffs' : undefined;
     case 'repo':
-      return route.view === 'code' && route.rest.length > 0 ? 'file' : undefined;
+      return (route.view === 'code' || route.view === 'blame') && route.rest.length > 0 ? 'file' : undefined;
     default:
       return undefined;
   }

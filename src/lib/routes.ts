@@ -23,7 +23,7 @@ export type SearchType = (typeof SEARCH_TYPES)[number];
 const isSearchType = (type: string): type is SearchType => (SEARCH_TYPES as readonly string[]).includes(type);
 
 /** Repo views Unmerged renders; the other repo tabs (Settings…) stay on GitHub. */
-export type RepoView = 'code' | 'commits' | 'issues' | 'pulls';
+export type RepoView = 'code' | 'commits' | 'blame' | 'issues' | 'pulls';
 
 /**
  * `range`: Files changed for some of the commits, as GitHub's URLs say it (/files/<range>): "<sha>" for one commit,
@@ -64,8 +64,8 @@ export type Route =
   /** One commit; `pr` when it was opened from a pull request's commits (/pull/<n>/commits/<sha>). */
   | { kind: 'commit'; owner: string; repo: string; sha: string; pr?: number }
   /**
-   * A repo: code browser for /owner/repo, /tree/… and /blob/…, history for /commits/…, and the /issues and
-   * /pulls lists. `rest` is "<ref>/<path…>" split on "/" (empty for the lists); branch names can contain
+   * A repo: code browser for /owner/repo, /tree/… and /blob/…, history for /commits/…, a file's blame for
+   * /blame/<ref>/<path…>, and the /issues and /pulls lists. `rest` is "<ref>/<path…>" split on "/" (empty for the lists); branch names can contain
    * slashes, so it's resolved against the repo later (and whether it's a file or folder). Only the lists peek.
    */
   | { kind: 'repo'; owner: string; repo: string; view: RepoView; rest: string[]; peek?: Peek }
@@ -141,6 +141,8 @@ export function matchRoute(url: URL): Route | null {
     if (parts.length === 2) return { kind: 'repo', owner: first, repo: second, view: 'code', rest: [] };
     if ((third === 'tree' || third === 'blob') && parts.length > 3) return { kind: 'repo', owner: first, repo: second, view: 'code', rest: parts.slice(3) };
     if (third === 'commits') return { kind: 'repo', owner: first, repo: second, view: 'commits', rest: parts.slice(3) };
+    // A ref and a file: GitHub's /blame/<ref> alone is a 404.
+    if (third === 'blame' && parts.length > 4) return { kind: 'repo', owner: first, repo: second, view: 'blame', rest: parts.slice(3) };
     if ((third === 'issues' || third === 'pulls') && parts.length === 3) return { kind: 'repo', owner: first, repo: second, view: third, rest: [], peek: peekOf(url) };
     if (third === 'issues' && fourth && /^\d+$/.test(fourth) && parts.length === 4) return { kind: 'issue', owner: first, repo: second, number: Number(fourth) };
     // YAML issue forms (`?template=bug.yml`) stay on GitHub, which renders them.

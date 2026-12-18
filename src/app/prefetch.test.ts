@@ -13,7 +13,7 @@ import { releasesQuery, tagsQuery } from '@/pages/releases/query';
 import { codeSearchQuery, repoSearchQuery, workSearchQuery } from '@/pages/search/queries';
 import { defaultQuery, issueFamilyQuery, prefetchWorkList, repoListQuery, workDetailsQuery, workListQuery, workQueryOf, type ListPage } from '@/pages/work/queries';
 import { StatsPending, STATS_RETRY } from '@/pages/repo/pulse';
-import { DEFAULT_REVISION, repoAboutQuery, repoContentQuery, repoHeadCommitQuery, repoQuery, repoReadmeQuery } from '@/pages/repo/query';
+import { DEFAULT_REVISION, repoAboutQuery, repoBlameQuery, repoContentQuery, repoHeadCommitQuery, repoQuery, repoReadmeQuery, repoResolveQuery } from '@/pages/repo/query';
 import { earlyClient, prefetchRoute, prefetchVisibleRows, rowsToPrefetch, type PrefetchDepth } from './prefetch';
 
 // List rows fetch their first paints in one request.
@@ -203,6 +203,30 @@ describe('prefetchRoute on a hover', () => {
     const url = new URL(href);
     prefetchRoute(client, matchRoute(url)!, url, 'first');
     expect(keys).toEqual(expected);
+  });
+});
+
+// The blame page reads the file's text and its blame at the resolved ref; prefetch must start both, on the same keys.
+describe('prefetchRoute for a blame', () => {
+  it('starts the file and its blame once the ref and path are resolved', async () => {
+    const client = new QueryClient();
+    const keys: QueryKey[] = [];
+    const blame = new Promise<void>((resolve) =>
+      vi.spyOn(client, 'prefetchQuery').mockImplementation(async (options) => {
+        keys.push(options.queryKey);
+        if (options.queryKey[0] === 'repo-blame') resolve();
+      }),
+    );
+    vi.spyOn(client, 'fetchQuery').mockImplementation(async (options) => (keys.push(options.queryKey), { ref: 'main', path: 'src/a.ts', isTree: false }));
+    const url = new URL('https://github.com/o/r/blame/main/src/a.ts');
+    prefetchRoute(client, matchRoute(url)!, url);
+    await blame;
+    expect(keys).toEqual([
+      repoQuery('o', 'r').queryKey,
+      repoResolveQuery('o', 'r', ['main', 'src', 'a.ts']).queryKey,
+      repoContentQuery('o', 'r', 'main', 'src/a.ts').queryKey,
+      repoBlameQuery('o', 'r', 'main', 'src/a.ts').queryKey,
+    ]);
   });
 });
 

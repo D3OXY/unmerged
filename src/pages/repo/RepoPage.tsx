@@ -8,10 +8,12 @@ import { copy } from '@/lib/clipboard';
 import { loadDiffs } from '@/lib/diffs';
 import { navigate } from '@/lib/navigation';
 import { pin, unpin, useIsPinned } from '@/lib/pins';
+import type { RepoView } from '@/lib/routes';
 import { repoOverviewItem, repoPulseItem, useStorageItem } from '@/lib/settings';
 import { useTitle } from '@/lib/useTitle';
 import { Button } from '@/ui/Button';
 import { Kbd, Panel } from '@/ui/primitives';
+import { BlameView } from './BlameView';
 import { BlobView } from './BlobView';
 import { BranchPicker } from './BranchPicker';
 import { CloneMenu } from './CloneMenu';
@@ -25,7 +27,7 @@ import { RepoSidebar } from './RepoSidebar';
 import { HeadCommitPanel, ReadmePanel, TreeSkeleton, TreeView } from './TreeView';
 import { treeUrl } from './urls';
 
-type Props = { owner: string; repo: string; view: 'code' | 'commits'; rest: string[] };
+type Props = { owner: string; repo: string; view: Extract<RepoView, 'code' | 'commits' | 'blame'>; rest: string[] };
 
 /**
  * A repository's code browser (root with sidebar, folders, files) or its commit history. With the Overview
@@ -45,7 +47,7 @@ export function RepoPage({ owner, repo: name, view, rest }: Props) {
   // "<ref>/<path…>" → ref + path. The root reads the default branch as HEAD, so it needn't wait for `repo`.
   const resolved = useQuery({ ...repoResolveQuery(owner, name, rest), enabled: rest.length > 0 });
   const revision = rest.length ? resolved.data : { ref: DEFAULT_REVISION, path: '' };
-  const content = useQuery({ ...repoContentQuery(owner, name, revision?.ref ?? '', revision?.path ?? ''), enabled: !!revision && view === 'code' && !overview });
+  const content = useQuery({ ...repoContentQuery(owner, name, revision?.ref ?? '', revision?.path ?? ''), enabled: !!revision && (view === 'code' || view === 'blame') && !overview });
   // What links and the branch picker show: the branch's name rather than HEAD.
   const target = revision && (revision.ref === DEFAULT_REVISION ? repo?.defaultBranchRef && { ref: repo.defaultBranchRef.name, path: '' } : revision);
 
@@ -53,7 +55,9 @@ export function RepoPage({ owner, repo: name, view, rest }: Props) {
   useTitle(
     view === 'commits'
       ? `${target?.path ? `History for ${target.path}` : 'Commits'} · ${nwo}`
-      : target?.path
+      : view === 'blame' && target?.path
+        ? `Blame ${target.path.split('/').pop()} at ${target.ref} · ${nwo}`
+        : target?.path
         ? `${target.path.split('/').pop()} at ${target.ref} · ${nwo}`
         : nwo,
   );
@@ -94,6 +98,8 @@ export function RepoPage({ owner, repo: name, view, rest }: Props) {
                 </div>
               ) : !object ? (
                 <TreeSkeleton />
+              ) : object.__typename === 'Blob' && view === 'blame' ? (
+                <BlameView owner={owner} name={name} nameWithOwner={nwo} gitRef={target.ref} path={target.path} blob={object} />
               ) : object.__typename === 'Blob' ? (
                 <BlobView
                   nameWithOwner={nwo}

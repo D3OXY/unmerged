@@ -134,6 +134,33 @@ export const CONTENT_QUERY = /* GraphQL */ `
   ${LAST_COMMIT_FRAGMENT}
 `;
 
+// Who last changed each line of a file: ranges of lines, each with its commit. `expr` is "<ref>^{commit}", so a tag
+// resolves to its commit too.
+const BLAME_QUERY = /* GraphQL */ `
+  query RepoBlame($owner: String!, $name: String!, $expr: String!, $path: String!) {
+    repository(owner: $owner, name: $name) {
+      object(expression: $expr) {
+        ... on Commit {
+          blame(path: $path) {
+            ranges {
+              startingLine endingLine age
+              commit { oid abbreviatedOid messageHeadline committedDate author { name user { login avatarUrl } } }
+            }
+          }
+        }
+      }
+    }
+  }
+`;
+
+/** Lines `startingLine` to `endingLine` (1-based, inclusive) as `commit` left them. `age` is GitHub's: 1 newest to 10 oldest. */
+export type BlameRange = {
+  startingLine: number;
+  endingLine: number;
+  age: number;
+  commit: { oid: string; abbreviatedOid: string; messageHeadline: string; committedDate: string; author: { name: string | null; user: Actor } | null };
+};
+
 // The Overview's commit strip: the default branch's latest commit, without the root's entries.
 const HEAD_COMMIT_QUERY = /* GraphQL */ `
   query RepoHeadCommit($owner: String!, $name: String!) {
@@ -280,6 +307,18 @@ export const repoContentQuery = (owner: string, name: string, revision: string, 
     persister: persisted,
   });
 
+/** A file's blame at a revision (see `BlameRange`); null when the revision or the file doesn't exist. */
+export const repoBlameQuery = (owner: string, name: string, revision: string, path: string) =>
+  queryOptions({
+    queryKey: ['repo-blame', ...key(owner, name), revision, path],
+    queryFn: async () => {
+      type Data = { repository: { object: { blame?: { ranges: BlameRange[] } } | null } | null };
+      return (await gql<Data>(BLAME_QUERY, { owner, name, expr: `${revision}^{commit}`, path })).repository?.object?.blame?.ranges ?? null;
+    },
+    staleTime: 60_000,
+    persister: persisted,
+  });
+
 /** The default branch's latest commit and its commit count; null for an empty repository. */
 export const repoHeadCommitQuery = (owner: string, name: string) =>
   queryOptions({
@@ -354,7 +393,7 @@ export function prefetchRepo(
   client: QueryClient,
   owner: string,
   name: string,
-  view: Extract<RepoView, 'code' | 'commits'>,
+  view: Extract<RepoView, 'code' | 'commits' | 'blame'>,
   rest: string[],
   depth: PrefetchDepth = 'all',
 ) {
@@ -383,6 +422,12 @@ export function prefetchRepo(
   resolved
     .then(async (target) => {
       if (!target) return;
+      // A file's blame: its text and who changed each line, asked for together.
+      if (view === 'blame') {
+        client.prefetchQuery(repoContentQuery(owner, name, target.ref, target.path));
+        client.prefetchQuery(repoBlameQuery(owner, name, target.ref, target.path));
+        return;
+      }
       // A folder's README doesn't depend on its entries, so it's asked for alongside them.
       if (target.isTree) client.prefetchQuery(repoReadmeQuery(`${owner}/${name}`, target.ref, target.path));
       const object = (await client.fetchQuery(repoContentQuery(owner, name, target.ref, target.path))).repository?.object;

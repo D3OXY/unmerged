@@ -47,6 +47,7 @@ const BOOTED = [
   '/o/r/tree/feature/x/src',
   '/o/r/blob/main/a%20b.md',
   '/o/r/commits/main',
+  '/o/r/blame/main/src/a.ts',
   '/o/r/issues?q=is:open',
   '/o/r/pulls?peek=o%2Fr%2Fpull%2F12',
   '/TanStack/query/pull/12030',
@@ -76,7 +77,7 @@ const BOOTED = [
 // Segments and queries that sit on the edges of `matchRoute`, mixed into the URLs above.
 const SEGMENTS = [
   ...['settings', 'Settings', 'organizations', 'site', 'orgs', 'issues', 'pulls', 'pull', 'search', 'notifications', 'new', 'choose', 'edit'],
-  ...['tree', 'blob', 'commits', 'commit', 'actions', 'workflows', 'runs', 'job', 'attempts', 'usage', 'branches', 'yours', 'overview'],
+  ...['tree', 'blob', 'blame', 'commits', 'commit', 'actions', 'workflows', 'runs', 'job', 'attempts', 'usage', 'branches', 'yours', 'overview'],
   ...['graphs', 'contributors', 'releases', 'tags', 'tag', 'latest', 'untagged-1a2b', '%75ntagged-1', 'compare', 'main...dev', 'main..dev'],
   ...['a:b...c', '...dev', 'main...', 'x.diff', 'v1.2.patch', 'ci.yml', 'badge.svg', 'pages', '1', '0', 'abc123', 'abcdef1', '20adf3c.patch', 'abcdef1..1234567', 'abcdef1...1234567'],
   ...['%zz', '%E0%A4%A', '%2F', 'a%20b', '100%', 'assigned', 'created', 'review-requested', 'files', 'changes', 'checks'],
