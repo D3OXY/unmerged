@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { openClassic } from '@/lib/classic';
 import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { ArrowRight01Icon, ArrowUpRight01Icon, FileEditIcon, Link04Icon, Settings02Icon } from '@hugeicons/core-free-icons';
@@ -27,10 +28,13 @@ import {
   type Assignee,
   type CreatedIssue,
   type IssueLabel,
+  type IssueForm,
   type IssueTemplate,
   type NewIssueInfo,
   type Prefill,
 } from './newIssue';
+import { formBody, initialAnswers, missingAnswers, type IssueFormSpec } from './issueForm';
+import { IssueFormFields } from './IssueFormFields';
 
 type Props = { owner: string; repo: string; choose: boolean; search: string };
 
@@ -46,8 +50,10 @@ export function NewIssuePage({ owner, repo, choose, search }: Props) {
       {view ? (
         view.choose ? (
           <Chooser owner={owner} repo={repo} info={info} />
+        ) : view.form && !view.form.spec ? (
+          <UnsupportedForm form={view.form} />
         ) : (
-          <NewIssueForm owner={owner} repo={repo} info={info} template={view.template} prefill={prefill} />
+          <NewIssueForm owner={owner} repo={repo} info={info} template={view.template} form={view.form?.spec ?? undefined} prefill={prefill} search={search} />
         )
       ) : error ? (
         <LoadError what="the new issue form" error={error} retry={refetch} />
@@ -59,7 +65,7 @@ export function NewIssuePage({ owner, repo, choose, search }: Props) {
   );
 }
 
-/** GitHub's template chooser: Markdown templates (ours), YAML forms (GitHub's page), contact links, blank. */
+/** GitHub's template chooser: Markdown templates and YAML forms (GitHub's page for a form this page can't show), contact links, blank. */
 function Chooser({ owner, repo, info }: { owner: string; repo: string; info: NewIssueInfo }) {
   const base = `/${owner}/${repo}/issues/new`;
   const withTemplate = (filename: string) => `${base}?template=${encodeURIComponent(filename)}`;
@@ -72,7 +78,7 @@ function Chooser({ owner, repo, info }: { owner: string; repo: string; info: New
           <Choice key={t.filename} href={withTemplate(t.filename)} icon={FileEditIcon} name={t.name} about={t.about} />
         ))}
         {info.forms.map((f) => (
-          <Choice key={f.filename} href={withTemplate(f.filename)} icon={FileEditIcon} name={f.name} about={f.about} external="Opens GitHub's form" />
+          <Choice key={f.filename} href={withTemplate(f.filename)} icon={FileEditIcon} name={f.name} about={f.about} external={f.spec ? undefined : "Opens GitHub's form"} />
         ))}
         {info.contactLinks.map((link) => (
           <Choice key={link.url} href={link.url} icon={Link04Icon} name={link.name} about={link.about} external={new URL(link.url).host} />
@@ -80,6 +86,19 @@ function Chooser({ owner, repo, info }: { owner: string; repo: string; info: New
         {info.blankAllowed && <Choice href={`${base}?template=`} icon={FileEditIcon} name="Blank issue" about="Start from scratch." />}
       </Panel>
     </div>
+  );
+}
+
+/** A form with something this page can't show (a file upload field, YAML it can't read): GitHub's page shows it. */
+function UnsupportedForm({ form }: { form: IssueForm }) {
+  return (
+    <Panel className="max-w-[860px] p-8 text-[13px]">
+      <p className="font-medium">{form.name}</p>
+      <p className="mt-1 text-muted">Unmerged can't show this issue form yet. GitHub's page can.</p>
+      <Button className="mt-4" onClick={openClassic}>
+        Open GitHub's form
+      </Button>
+    </Panel>
   );
 }
 
@@ -98,29 +117,43 @@ function Choice({ href, icon, name, about, external }: { href: string; icon: typ
 }
 
 /**
- * Title and Markdown body, started from the template and the URL's `?title=` / `?body=`. Viewers who can
- * triage also pick labels and assignees (from the template and `?labels=` / `?assignees=` to begin with).
- * Creating it opens the new issue in place of this page.
+ * Title and Markdown body, started from the template and the URL's `?title=` / `?body=`; or with a YAML issue
+ * `form`, its fields, which make the body. Viewers who can triage also pick labels and assignees (from the
+ * template or form and `?labels=` / `?assignees=` to begin with). Creating it opens the new issue in place of this page.
  */
-function NewIssueForm({ owner, repo, info, template, prefill }: { owner: string; repo: string; info: NewIssueInfo; template?: IssueTemplate; prefill: Prefill }) {
+function NewIssueForm({ owner, repo, info, template, form, prefill, search }: {
+  owner: string;
+  repo: string;
+  info: NewIssueInfo;
+  template?: IssueTemplate;
+  form?: IssueFormSpec;
+  prefill: Prefill;
+  search: string;
+}) {
   const queryClient = useQueryClient();
-  const [title, setTitle] = useState(prefill.title || template?.title || '');
-  const [body, setBody] = useState(prefill.body || template?.body || '');
+  const [title, setTitle] = useState(prefill.title || template?.title || form?.title || '');
+  const [typed, setBody] = useState(prefill.body || template?.body || '');
+  const [answers, setAnswers] = useState(() => (form ? initialAnswers(form, search) : []));
+  const body = form ? formBody(form, answers) : typed;
+  const missing = form ? missingAnswers(form, answers) : [];
+  const labelNames = [...prefill.labels, ...(form?.labels ?? [])];
+  const assigneeNames = [...prefill.assignees, ...(form?.assignees ?? [])];
 
   // `?labels=` and `?assignees=` name them; the mutation needs their ids. Only triagers can set them.
   const repoLabels = useQuery({ ...repoLabelsQuery(owner, repo), enabled: info.canTriage });
-  const assigneeMatches = useQueries({ queries: info.canTriage ? prefill.assignees.map((login) => assignableQuery(owner, repo, login)) : [] });
+  const assigneeMatches = useQueries({ queries: info.canTriage ? assigneeNames.map((login) => assignableQuery(owner, repo, login)) : [] });
   // Null until the viewer edits them; until then they follow the template and the URL as those resolve.
   const [labelEdits, setLabels] = useState<IssueLabel[] | null>(null);
   const [assigneeEdits, setAssignees] = useState<Assignee[] | null>(null);
   const labels =
-    labelEdits ?? byId([...(template?.labels.nodes ?? []), ...(repoLabels.data ?? []).filter((l) => prefill.labels.some((n) => n.toLowerCase() === l.name.toLowerCase()))]);
+    labelEdits ?? byId([...(template?.labels.nodes ?? []), ...(repoLabels.data ?? []).filter((l) => labelNames.some((n) => n.toLowerCase() === l.name.toLowerCase()))]);
   const assignees =
     assigneeEdits ??
-    byId([...(template?.assignees.nodes ?? []), ...assigneeMatches.flatMap((q, i) => q.data?.filter((u) => u.login.toLowerCase() === prefill.assignees[i]!.toLowerCase()) ?? [])]);
+    byId([...(template?.assignees.nodes ?? []), ...assigneeMatches.flatMap((q, i) => q.data?.filter((u) => u.login.toLowerCase() === assigneeNames[i]!.toLowerCase()) ?? [])]);
 
   const create = useMutation({
-    mutationFn: () => gql<CreatedIssue>(CREATE_ISSUE, { input: createInput(info, { title, body, template, labels, assignees }) }),
+    // A form's name, like a template's, makes GitHub apply its labels and assignees for viewers who can't triage.
+    mutationFn: () => gql<CreatedIssue>(CREATE_ISSUE, { input: createInput(info, { title, body, template: template ?? form, labels, assignees }) }),
     onSuccess: ({ createIssue: { issue } }) => {
       queryClient.invalidateQueries({ queryKey: repoQuery(owner, repo).queryKey });
       // Replaces this entry, like GitHub's redirect: Back shouldn't return to a form that was already sent.
@@ -130,9 +163,20 @@ function NewIssueForm({ owner, repo, info, template, prefill }: { owner: string;
     },
     onError: toast.error,
   });
+  const ready = !!title.trim() && missing.length === 0;
   const submit = () => {
-    if (title.trim() && !create.isPending) create.mutate();
+    if (ready && !create.isPending) create.mutate();
   };
+  const source = template ?? form;
+  const createButton = (
+    <Button className="ml-auto" size="sm" variant="primary" disabled={!ready} loading={create.isPending} onClick={submit}>
+      Create issue
+      <span className="flex gap-0.5 opacity-70">
+        <Kbd className="h-4 min-w-4 border-white/25 bg-white/10 text-[10px] text-white">⌘</Kbd>
+        <Kbd className="h-4 min-w-4 border-white/25 bg-white/10 text-[10px] text-white">↵</Kbd>
+      </span>
+    </Button>
+  );
 
   const showDetails = info.canTriage || labels.length + assignees.length > 0;
 
@@ -141,7 +185,7 @@ function NewIssueForm({ owner, repo, info, template, prefill }: { owner: string;
       <div className="flex min-w-0 flex-col gap-3">
         <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h1 className="text-[24px] leading-tight font-semibold tracking-tight">New issue</h1>
-          {template && <span className="text-[13px] text-muted">{template.name}</span>}
+          {source && <span className="text-[13px] text-muted">{source.name}</span>}
           {hasChoices(info) && (
             <a href={`/${owner}/${repo}/issues/new/choose`} className="text-[13px] text-accent hover:underline">
               {template ? 'Change template' : 'Choose a template'}
@@ -161,15 +205,27 @@ function NewIssueForm({ owner, repo, info, template, prefill }: { owner: string;
           aria-label="Title"
           className="h-10 rounded-xl border border-line bg-panel px-3.5 text-[14px] font-medium outline-none placeholder:font-normal placeholder:text-subtle focus:border-line-strong"
         />
-        <CommentBox value={body} onChange={setBody} onSubmit={submit} rows={16} placeholder="Describe the issue… Markdown supported">
-          <Button className="ml-auto" size="sm" variant="primary" disabled={!title.trim()} loading={create.isPending} onClick={submit}>
-            Create issue
-            <span className="flex gap-0.5 opacity-70">
-              <Kbd className="h-4 min-w-4 border-white/25 bg-white/10 text-[10px] text-white">⌘</Kbd>
-              <Kbd className="h-4 min-w-4 border-white/25 bg-white/10 text-[10px] text-white">↵</Kbd>
-            </span>
-          </Button>
-        </CommentBox>
+        {form ? (
+          // ⌘↵ in any field creates the issue, as in the comment box.
+          <div
+            className="mt-3 flex flex-col gap-6"
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter' || !(e.metaKey || e.ctrlKey)) return;
+              e.preventDefault();
+              submit();
+            }}
+          >
+            <IssueFormFields form={form} answers={answers} onChange={setAnswers} repo={`${owner}/${repo}`} />
+            <div className="flex items-center gap-3 border-t border-line pt-4">
+              {missing.length > 0 && <p className="text-[12.5px] text-muted">Still needed: {missing.join(', ')}</p>}
+              {createButton}
+            </div>
+          </div>
+        ) : (
+          <CommentBox value={typed} onChange={setBody} onSubmit={submit} rows={16} placeholder="Describe the issue… Markdown supported">
+            {createButton}
+          </CommentBox>
+        )}
       </div>
       {showDetails && (
         <aside className="flex flex-col gap-4 @3xl:sticky @3xl:top-[108px] @3xl:self-start">

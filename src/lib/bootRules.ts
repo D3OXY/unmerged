@@ -64,10 +64,10 @@ const OWNER_PAGES: [Route['kind'], string][] = [
   // Some commits' changes, apart from the tabs: together they compile to more than 2 KB.
   ['pr', `/${OWNER}/${REPO}/pull/${NUMBER}/(?:files|changes)/${SHA}(?:\\.\\.${SHA})?/?${ANY_QUERY}`],
   ['issue', `/${OWNER}/${REPO}/issues/${NUMBER}/?${ANY_QUERY}`],
-  // YAML issue forms are GitHub's, so a template must be Markdown.
+  // A Markdown template or a YAML issue form. Form fields prefill by their own ids, which this can't list.
   [
     'newIssue',
-    `/${OWNER}/${REPO}/issues/new(?:/choose)?/?${query({ template: `${VALUE}\\.md`, title: VALUE, body: VALUE, labels: VALUE })}`,
+    `/${OWNER}/${REPO}/issues/new(?:/choose)?/?${query({ template: `${VALUE}\\.(?:md|ya?ml)`, title: VALUE, body: VALUE, labels: VALUE })}`,
   ],
   ['compare', `/${OWNER}/${REPO}/compare(?:/(?:${REF}\\.\\.\\.)?${REF})?/?${ANY_QUERY}`],
   ['commit', `/${OWNER}/${REPO}/commit/${SHA}/?${ANY_QUERY}`],
