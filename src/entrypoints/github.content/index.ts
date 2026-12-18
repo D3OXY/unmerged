@@ -1,6 +1,7 @@
 import './style.css';
 import type { ShadowRootContentScriptUi } from 'wxt/utils/content-script-ui/shadow-root';
 import type { AppApi } from '@/entrypoints/app';
+import type { PrefetchDepth } from '@/app/prefetch';
 import { prefetchInBackground } from '@/github/early';
 import { bootTarget, reloadedOnGitHub, reloadOnGitHub } from '@/lib/boot';
 import { classicPath, clearClassicUnless } from '@/lib/classic';
@@ -240,32 +241,32 @@ export default defineContentScript({
       }, 250);
     }
 
-    // Prefetch what a link to one of our pages will show: on a short hover (not on every pass of the mouse),
-    // on keyboard focus (j/k), and on press, ~100 ms before the click itself. On GitHub's pages this is what
-    // loads the app; the background starts the page's requests meanwhile.
+    // Prefetch what a link to one of our pages will show: its first paint on a short hover (not on every pass of
+    // the mouse) and on keyboard focus (j/k), which often lead to no click; all of it on press, ~100 ms before the
+    // click itself. On GitHub's pages this is what loads the app; the background starts the page's requests meanwhile.
     // (The link is looked up while the event dispatches: `composedPath()` is empty afterwards.)
-    const prefetch = (route: Route, url: URL) => {
-      if (shell) return shell.app.prefetch(route, url);
+    const prefetch = (route: Route, url: URL, depth: PrefetchDepth) => {
+      if (shell) return shell.app.prefetch(route, url, depth);
       // Only for the link that starts the load: links after it wait for the app, which is about to start.
-      if (!loading) prefetchInBackground(url);
-      load().then(({ app }) => app.prefetch(route, url));
+      if (!loading) prefetchInBackground(url, depth);
+      load().then(({ app }) => app.prefetch(route, url, depth));
     };
-    const linkTarget = (event: Event) => {
+    const linkTarget = (event: Event, depth: PrefetchDepth) => {
       const anchor = event.composedPath().find((el) => el instanceof HTMLAnchorElement);
       if (!anchor?.href) return;
       const url = new URL(anchor.href);
       const target = url.origin === location.origin && url.href !== location.href ? resolve(url) : null;
-      return target?.owning ? () => prefetch(target.route, url) : undefined;
+      return target?.owning ? () => prefetch(target.route, url, depth) : undefined;
     };
     let hover: ReturnType<typeof setTimeout> | undefined;
     ctx.addEventListener(document, 'pointerover', (event) => {
       clearTimeout(hover);
-      const start = linkTarget(event);
+      const start = linkTarget(event, 'first');
       if (start) hover = setTimeout(start, 60);
     });
     ctx.addEventListener(document, 'pointerout', () => clearTimeout(hover));
-    ctx.addEventListener(document, 'pointerdown', (event) => linkTarget(event)?.(), { capture: true });
-    ctx.addEventListener(document, 'focusin', (event) => linkTarget(event)?.());
+    ctx.addEventListener(document, 'pointerdown', (event) => linkTarget(event, 'all')?.(), { capture: true });
+    ctx.addEventListener(document, 'focusin', (event) => linkTarget(event, 'first')?.());
 
     // Link clicks. Ours are always handled here so GitHub's Turbo never soft-navigates (and unhides) the
     // page underneath; GitHub's own links are taken over only when they lead to a page we own. A link marked

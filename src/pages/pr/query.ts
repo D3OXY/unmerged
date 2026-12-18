@@ -1,7 +1,8 @@
 import { infiniteQueryOptions, queryOptions, type QueryClient } from '@tanstack/react-query';
+import type { PrefetchDepth } from '@/app/prefetch';
 import { gql, rest } from '@/github/client';
 import type { Actor, CheckState, IssueState, IssueStateReason, Label, PrState, ReviewDecision } from '@/github/types';
-import { persisted } from '@/lib/persist';
+import { persisted, staleTimeOf } from '@/lib/persist';
 import type { PrTab } from '@/lib/routes';
 import type { Permission } from '@/pages/repo/query';
 import { summarizeChecks } from './checks';
@@ -48,8 +49,9 @@ const prPart = (name: string, repoFields: string, prFields: string) => /* GraphQ
   }
 `;
 
-// The header and the description: what every tab shows first.
-const PR_HEAD_QUERY = prPart(
+// The header and the description: what every tab shows first. Variables `{ owner, repo, number }`; list rows batch
+// it (src/app/prefetch.ts).
+export const PR_HEAD_QUERY = prPart(
   'PullRequest',
   'nameWithOwner isPrivate',
   `id number title url state isDraft createdAt viewerCanUpdate viewerCanEditFiles bodyHTML body lastEditedAt ${REACTIONS}
@@ -94,7 +96,7 @@ const PR_REVIEW_QUERY = prPart(
   }
   latestOpinionatedReviews(first: 20) { nodes { state author { login avatarUrl ... on User { id } } } }
   viewerPendingReview: reviews(first: 1, states: PENDING) { nodes { id comments { totalCount } } }
-  files(first: 100) { totalCount nodes { path additions deletions changeType } }
+  files(first: 100) { totalCount nodes { path additions deletions changeType viewerViewedState } }
   reviewThreads(first: 50) {
     totalCount
     nodes {
@@ -412,7 +414,7 @@ export type PullRequest = {
     totalCount: number;
     nodes: { commit: { statusCheckRollup: { state: CheckState; contexts: { nodes: CheckContext[] } } | null } }[];
   };
-  files: { totalCount: number; nodes: { path: string; additions: number; deletions: number; changeType: string }[] };
+  files: { totalCount: number; nodes: { path: string; additions: number; deletions: number; changeType: string; viewerViewedState: ViewedState }[] };
   reviewThreads: { totalCount: number; nodes: ReviewThread[] };
   timelineItems: TimelinePage;
 };
@@ -557,7 +559,7 @@ const partQuery = <T>(query: string, owner: string, repo: string, number: number
   queryOptions({
     // The version keeps results persisted by an older build (missing newer fields) from rendering.
     // Bump it whenever a part gains fields.
-    queryKey: ['pr', 8, ...prKey(owner, repo, number), ...part],
+    queryKey: ['pr', 9, ...prKey(owner, repo, number), ...part],
     queryFn: () => gql<T>(query, { owner, repo, number }, true),
     persister: persisted,
   });
@@ -794,13 +796,31 @@ async function viewedPages(owner: string, repo: string, number: number, cursors:
 }
 
 /**
- * The viewer's "Viewed" marks, shared with GitHub. The first page tells how many files there are; every other
- * page then comes in one more request, so a PR with thousands of files costs two requests, not one per 100 files.
+ * The Viewed marks in the review part (`prReviewQuery`), without a request of its own: only when that part is on its
+ * way or fresh, lists every file (at most 100), and is no older than the marks from `since` on. Else undefined.
+ */
+async function viewedFromReview(client: QueryClient, owner: string, repo: string, number: number, since: number) {
+  const review = prReviewQuery(owner, repo, number);
+  const query = client.getQueryCache().find({ queryKey: review.queryKey, exact: true });
+  if (!query || (query.state.fetchStatus === 'idle' && query.isStaleByTime(staleTimeOf(query)))) return;
+  // On its way: the same request. Fresh: the data in memory.
+  const files = (await client.fetchQuery(review).catch(() => undefined))?.repository?.pullRequest?.files;
+  if (!files || files.totalCount > files.nodes.length || query.state.dataUpdatedAt < since) return;
+  return Object.fromEntries(files.nodes.map((file) => [file.path, file.viewerViewedState]));
+}
+
+/**
+ * The viewer's "Viewed" marks, shared with GitHub. With at most 100 files they come with the review part, which
+ * every pull request view loads anyway. Else the first page tells how many files there are; every other page then
+ * comes in one more request, so a PR with thousands of files costs two requests, not one per 100 files.
  */
 export const prViewedQuery = (owner: string, repo: string, number: number) =>
   queryOptions({
     queryKey: ['pr-viewed', ...prKey(owner, repo, number)],
-    queryFn: async () => {
+    queryFn: async ({ client, queryKey }): Promise<Record<string, ViewedState>> => {
+      // Marks the viewer set since (or the stored ones) win over an older review part.
+      const fromReview = await viewedFromReview(client, owner, repo, number, client.getQueryState(queryKey)?.dataUpdatedAt ?? 0);
+      if (fromReview) return fromReview;
       const viewed: Record<string, ViewedState> = {};
       const add = (page: FilesPage | undefined) => {
         for (const file of page?.nodes ?? []) viewed[file.path] = file.viewerViewedState;
@@ -823,15 +843,20 @@ export const prViewedQuery = (owner: string, repo: string, number: number) =>
     persister: persisted,
   });
 
-/** What a pull request URL will show, started early (page load, link hover) by src/app/prefetch.ts. */
-export function prefetchPr(client: QueryClient, owner: string, repo: string, number: number, tab: PrTab, range?: string) {
+/**
+ * What a pull request URL will show, started early (page load, link hover) by src/app/prefetch.ts. Its `first`
+ * paint is the first part, and on Files changed the patches.
+ */
+export function prefetchPr(client: QueryClient, owner: string, repo: string, number: number, tab: PrTab, range?: string, depth: PrefetchDepth = 'all') {
   const head = client.fetchQuery(prQuery(owner, repo, number));
   head.catch(() => {});
-  client.prefetchQuery(prMergeQuery(owner, repo, number));
-  client.prefetchQuery(prReviewQuery(owner, repo, number));
-  client.prefetchQuery(prTimelineQuery(owner, repo, number));
+  if (depth === 'all') {
+    client.prefetchQuery(prMergeQuery(owner, repo, number));
+    client.prefetchQuery(prReviewQuery(owner, repo, number));
+    client.prefetchQuery(prTimelineQuery(owner, repo, number));
+  }
   if (tab !== 'files') return;
-  client.prefetchQuery(prViewedQuery(owner, repo, number));
+  if (depth === 'all') client.prefetchQuery(prViewedQuery(owner, repo, number));
   if (range) return void client.prefetchQuery(prFilesQuery(owner, repo, range));
   // Patches are keyed by the head commit, which the first part brings.
   head.then(({ repository }) => repository?.pullRequest && client.prefetchQuery(prFilesQuery(owner, repo, repository.pullRequest))).catch(() => {});

@@ -1,4 +1,5 @@
 import { infiniteQueryOptions, queryOptions, useQueries, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import type { PrefetchDepth } from '@/app/prefetch';
 import { gql } from '@/github/client';
 import type { Actor } from '@/github/types';
 import { persisted } from '@/lib/persist';
@@ -286,13 +287,14 @@ export const workTabCountQueries = (type: WorkType) => TABS[type].map((tab) => w
 /**
  * Starts everything a list shows for `q` at once: its results and the Open/Closed counts they don't hold. Then
  * the table's details follow the results; a nested issue list starts its families instead, and a split one
- * neither. Resolves once those have started.
+ * neither. Resolves once those have started. Its `first` paint is the results alone.
  */
-export async function prefetchWorkList(client: QueryClient, kind: WorkType, q: string, repo?: string) {
-  for (const count of workStateCountQueries(q, repo)) if (count.enabled) client.prefetchQuery(count);
+export async function prefetchWorkList(client: QueryClient, kind: WorkType, q: string, repo?: string, depth: PrefetchDepth = 'all') {
+  if (depth === 'all') for (const count of workStateCountQueries(q, repo)) if (count.enabled) client.prefetchQuery(count);
   try {
     const [split, nested] = kind === 'issue' ? await Promise.all([issueSplitItem.getValue(), nestIssuesItem.getValue()]) : [false, false];
     const { pages } = await client.fetchInfiniteQuery(workListQuery(q, repo, nested));
+    if (depth === 'first') return;
     const items = pages.flatMap((page) => page.results.nodes);
     if (nested) for (const id of familyIds(items)) client.prefetchQuery(issueFamilyQuery(id));
     else if (!split) for (const ids of detailChunks(items)) client.prefetchQuery(workDetailsQuery(ids));

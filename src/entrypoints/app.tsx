@@ -7,7 +7,7 @@ import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@ta
 import { App } from '@/app/App';
 import { installKeyboard } from '@/app/keyboard';
 import { followLink } from '@/app/linkNavigation';
-import { prefetchRoute } from '@/app/prefetch';
+import { prefetchRoute, type PrefetchDepth } from '@/app/prefetch';
 import { appState, authRejected, onApiError, type AppState } from '@/app/state';
 import { GitHubError } from '@/github/client';
 import { takeEarlyAnswers } from '@/github/early';
@@ -24,6 +24,12 @@ import transitionCss from '@/ui/viewTransitions.css?raw';
 const fontCache = localCache<Font>('unmerged:font');
 const blurCache = localCache<string>('unmerged:blur');
 const TRIMMED_KEY = 'unmerged:trimmed-at';
+/**
+ * A return to the tab refetches only what is older than this. Each return would otherwise refetch every query
+ * past the 30 s `staleTime` (4–11 GraphQL requests a page), and the account's rate limit is shared by every tab.
+ * Mounts and navigation still use the `staleTime`; polls (checks, notifications) are not affected.
+ */
+const FOCUS_REFETCH_MS = 2 * 60_000;
 
 /** What the content script gives the app when it starts. */
 type Boot = {
@@ -54,7 +60,11 @@ function start({ host, seeds, forced, owns, isOwning, sync }: Boot) {
   // with the reason instead of firing by itself once the limit resets.
   const queryClient = new QueryClient({
     defaultOptions: {
-      queries: { staleTime: 30_000, refetchOnWindowFocus: true, retry: (n, err) => !(err instanceof GitHubError && err.status < 500) && n < 2 },
+      queries: {
+        staleTime: 30_000,
+        refetchOnWindowFocus: (query) => Date.now() - query.state.dataUpdatedAt >= FOCUS_REFETCH_MS,
+        retry: (n, err) => !(err instanceof GitHubError && err.status < 500) && n < 2,
+      },
       mutations: { networkMode: 'always' },
     },
     queryCache: new QueryCache({ onError: onApiError }),
@@ -144,8 +154,8 @@ function start({ host, seeds, forced, owns, isOwning, sync }: Boot) {
       if (JSON.stringify(next) !== JSON.stringify(appState.get())) appState.set(next);
     },
     /** A page's requests and, for a page of code, what it draws with. */
-    prefetch(route: Route, url: URL) {
-      prefetchRoute(queryClient, route, url);
+    prefetch(route: Route, url: URL, depth?: PrefetchDepth) {
+      prefetchRoute(queryClient, route, url, depth);
       preloadCode(route);
     },
     followLink,

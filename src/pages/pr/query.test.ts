@@ -1,5 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakeBrowser } from 'wxt/testing/fake-browser';
 import { gql, rest } from '@/github/client';
 import { earlierItems, joinPr, prFilesQuery, prMergeQuery, prQuery, prReviewQuery, prTimelineQuery, prViewedQuery } from './query';
 
@@ -89,6 +90,50 @@ describe('prViewedQuery', () => {
     const paths = fakeGitHub(250, (n) => `opaque-${n}`);
     expect(Object.keys(await load())).toEqual(paths);
     expect(requests()).toEqual([1, 1, 1]);
+  });
+
+  // Every pull request view loads the review part; its files bring the marks, so a small PR needs no request for them.
+  describe('from the review part', () => {
+    const reviewWith = (totalCount: number) => ({
+      repository: { pullRequest: { files: { totalCount, nodes: [{ path: 'a.ts', viewerViewedState: 'VIEWED' }] } } },
+    });
+    // Marks stored by the tests above would answer first.
+    beforeEach(() => fakeBrowser.reset());
+    // The app's staleTime, by which the review part is fresh.
+    const appClient = () => new QueryClient({ defaultOptions: { queries: { staleTime: 30_000 } } });
+
+    it('takes the marks of a fresh review part that lists every file', async () => {
+      fakeGitHub(1);
+      const client = appClient();
+      client.setQueryData(prReviewQuery('o', 'r', 7).queryKey, reviewWith(1) as never);
+      expect(await client.fetchQuery(prViewedQuery('o', 'r', 7))).toEqual({ 'a.ts': 'VIEWED' });
+      expect(requests()).toEqual([]);
+    });
+
+    it('waits for a review part on its way instead of asking again', async () => {
+      fakeGitHub(1);
+      const client = appClient();
+      let answer!: (data: never) => void;
+      client.prefetchQuery({ queryKey: prReviewQuery('o', 'r', 7).queryKey, queryFn: () => new Promise<never>((resolve) => (answer = resolve)) });
+      const viewed = client.fetchQuery(prViewedQuery('o', 'r', 7));
+      answer(reviewWith(1) as never);
+      expect(await viewed).toEqual({ 'a.ts': 'VIEWED' });
+      expect(requests()).toEqual([]);
+    });
+
+    it.each([
+      ['lists only some files', reviewWith(101), 0],
+      ['is older than the marks', reviewWith(1), 5_000],
+    ])('asks GitHub when the review part %s', async (_, review, marksNewerBy) => {
+      fakeGitHub(1);
+      const client = appClient();
+      const now = Date.now();
+      client.setQueryData(prReviewQuery('o', 'r', 7).queryKey, review as never, { updatedAt: now - 10_000 });
+      client.setQueryData(prViewedQuery('o', 'r', 7).queryKey, {}, { updatedAt: now - 10_000 + marksNewerBy });
+      // Stale marks, so the fetch runs; the review part is still fresh by its own staleTime.
+      await client.fetchQuery({ ...prViewedQuery('o', 'r', 7), staleTime: 0 });
+      expect(requests()).toEqual([1]);
+    });
   });
 });
 
