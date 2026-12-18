@@ -145,9 +145,9 @@ export function matchRoute(url: URL): Route | null {
     if (third === 'blame' && parts.length > 4) return { kind: 'repo', owner: first, repo: second, view: 'blame', rest: parts.slice(3) };
     if ((third === 'issues' || third === 'pulls') && parts.length === 3) return { kind: 'repo', owner: first, repo: second, view: third, rest: [], peek: peekOf(url) };
     if (third === 'issues' && fourth && /^\d+$/.test(fourth) && parts.length === 4) return { kind: 'issue', owner: first, repo: second, number: Number(fourth) };
-    // YAML issue forms (`?template=bug.yml`) stay on GitHub, which renders them.
+    // `?template=` names a Markdown template or a YAML issue form; the page reads either.
     if (third === 'issues' && fourth === 'new' && (parts.length === 4 || (parts.length === 5 && fifth === 'choose'))) {
-      return /\.ya?ml$/i.test(url.searchParams.get('template') ?? '') ? null : { kind: 'newIssue', owner: first, repo: second, choose: !!fifth, search: url.search };
+      return { kind: 'newIssue', owner: first, repo: second, choose: !!fifth, search: url.search };
     }
     if (third === 'commit' && parts.length === 4 && isSha(fourth)) return { kind: 'commit', owner: first, repo: second, sha: fourth };
     if (third === 'actions' && parts.length === 3) return { kind: 'actions', owner: first, repo: second };

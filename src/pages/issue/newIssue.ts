@@ -3,9 +3,10 @@ import { gql } from '@/github/client';
 import type { Label } from '@/github/types';
 import { persisted } from '@/lib/persist';
 import type { Permission } from '@/pages/repo/query';
+import { readIssueForm, type IssueFormSpec } from './issueForm';
 
 // Markdown templates and config.yml come parsed from GitHub. YAML issue forms aren't in `issueTemplates`, so
-// the template folder's files come along to list them; GitHub's own page renders them (see matchRoute).
+// the template folder's files come along, and this page reads them (issueForm.ts).
 const NEW_ISSUE_QUERY = /* GraphQL */ `
   query NewIssue($owner: String!, $repo: String!) {
     repository(owner: $owner, name: $repo) {
@@ -37,8 +38,8 @@ export type IssueTemplate = {
   assignees: { nodes: Assignee[] };
 };
 
-/** A YAML issue form, listed in the chooser and opened on GitHub. */
-export type IssueForm = { name: string; about: string | null; filename: string };
+/** A YAML issue form: listed in the chooser, and filled in here. `spec` is null for a form this page can't show (GitHub's page shows it). */
+export type IssueForm = { name: string; about: string | null; filename: string; spec: IssueFormSpec | null };
 
 type NewIssueData = {
   repository: {
@@ -57,7 +58,7 @@ export type NewIssueInfo = NonNullable<ReturnType<typeof toInfo>>;
 function toInfo({ repository: repo }: NewIssueData) {
   if (!repo) return null;
   const forms = (repo.templateFolder?.entries ?? []).flatMap(({ name, object }) =>
-    /\.ya?ml$/i.test(name) && !/^config\.ya?ml$/i.test(name) && object?.text ? (formSummary(name, object.text) ?? []) : [],
+    /\.ya?ml$/i.test(name) && !/^config\.ya?ml$/i.test(name) && object?.text ? (formOf(name, object.text) ?? []) : [],
   );
   return {
     id: repo.id,
@@ -72,16 +73,23 @@ function toInfo({ repository: repo }: NewIssueData) {
 
 export const newIssueQuery = (owner: string, repo: string) =>
   queryOptions({
-    queryKey: ['new-issue', owner.toLowerCase(), repo.toLowerCase()],
+    // The version keeps info stored before forms were read (without `spec`) from showing.
+    queryKey: ['new-issue', 2, owner.toLowerCase(), repo.toLowerCase()],
     queryFn: async () => toInfo(await gql<NewIssueData>(NEW_ISSUE_QUERY, { owner, repo }, true)),
     persister: persisted,
   });
+
+/** A form for the chooser and, when this page can show it, the form itself. */
+function formOf(filename: string, text: string): IssueForm | null {
+  const summary = formSummary(filename, text);
+  return summary && { ...summary, spec: readIssueForm(text) };
+}
 
 /**
  * An issue form's top-level `name` and `description`: plain, quoted, or a `|` / `>` block. Not a YAML parser,
  * just enough for the chooser. Null without a name (GitHub doesn't list those either).
  */
-export function formSummary(filename: string, text: string): IssueForm | null {
+export function formSummary(filename: string, text: string): Omit<IssueForm, 'spec'> | null {
   const lines = text.split(/\r?\n/);
   const field = (key: string) => {
     const at = lines.findIndex((line) => line.startsWith(`${key}:`));
@@ -110,15 +118,17 @@ export function prefillOf(search: string): Prefill {
 }
 
 /**
- * What `/issues/new` shows: the chooser, or the form and the template it starts from. Like GitHub, a repo with
- * templates or contact links gets the chooser unless the URL names a template or prefills the form; a URL
- * naming no known template opens a blank issue, if the repo allows those.
+ * What `/issues/new` shows: the chooser, or the form and the template or issue form it starts from. Like GitHub,
+ * a repo with templates or contact links gets the chooser unless the URL names a template or prefills the form; a
+ * URL naming no known template opens a blank issue, if the repo allows those.
  */
-export function viewOf(info: NewIssueInfo, prefill: Prefill, choose: boolean): { choose: true } | { choose: false; template?: IssueTemplate } {
+export function viewOf(info: NewIssueInfo, prefill: Prefill, choose: boolean): { choose: true } | { choose: false; template?: IssueTemplate; form?: IssueForm } {
   if (choose) return { choose: true };
   const name = prefill.template?.toLowerCase();
   const template = name && info.templates.find((t) => t.filename.toLowerCase() === name);
   if (template) return { choose: false, template };
+  const form = name && info.forms.find((f) => f.filename.toLowerCase() === name);
+  if (form) return { choose: false, form };
   if (!hasChoices(info)) return { choose: false };
   const prefilled = prefill.template !== null || !!(prefill.title || prefill.body || prefill.labels.length || prefill.assignees.length);
   return info.blankAllowed && prefilled ? { choose: false } : { choose: true };
@@ -134,7 +144,7 @@ export const hasChoices = (info: NewIssueInfo) => info.templates.length + info.f
  */
 export function createInput(
   info: Pick<NewIssueInfo, 'id' | 'canTriage'>,
-  form: { title: string; body: string; template?: IssueTemplate; labels: IssueLabel[]; assignees: Assignee[] },
+  form: { title: string; body: string; template?: { name: string }; labels: IssueLabel[]; assignees: Assignee[] },
 ) {
   const base = { repositoryId: info.id, title: form.title.trim(), body: form.body };
   if (info.canTriage) return { ...base, labelIds: form.labels.map((l) => l.id), assigneeIds: form.assignees.map((a) => a.id) };
