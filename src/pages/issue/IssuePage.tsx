@@ -6,6 +6,7 @@ import { useRegisterCommands, type Command } from '@/app/commands';
 import { openClassic } from '@/lib/classic';
 import { copy } from '@/lib/clipboard';
 import { cx } from '@/lib/cx';
+import { LastVisitContext, useLastVisit, visitKey } from '@/lib/lastVisit';
 import { emitNavigate, navigate } from '@/lib/navigation';
 import { timeAgo } from '@/lib/time';
 import { useTitle } from '@/lib/useTitle';
@@ -54,8 +55,14 @@ export function IssueContent({ owner, repo, number, panel }: Props & { panel?: b
   const { data, error } = useQuery(issueQuery(owner, repo, number));
   const timeline = useQuery(issueTimelineQuery(owner, repo, number));
   const subject = data?.repository?.issueOrPullRequest;
+  // Seen once the activity is in (a pull request's number leaves for its own page).
+  const visit = useLastVisit(visitKey(owner, repo, number), subject?.__typename === 'Issue' && timeline.data ? { at: timeline.dataUpdatedAt } : undefined);
   if (subject?.__typename === 'Issue') {
-    return <IssueView issue={subject} timeline={timeline.data ?? undefined} timelineFailed={timeline.isError} queryKey={issueKey(owner, repo, number)} panel={panel} />;
+    return (
+      <LastVisitContext value={visit}>
+        <IssueView issue={subject} timeline={timeline.data ?? undefined} timelineFailed={timeline.isError} queryKey={issueKey(owner, repo, number)} panel={panel} />
+      </LastVisitContext>
+    );
   }
   if (!error && !(data && !subject)) return <IssueSkeleton />;
   return (

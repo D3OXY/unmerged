@@ -9,6 +9,7 @@ import { openClassic } from '@/lib/classic';
 import { copy } from '@/lib/clipboard';
 import { cx } from '@/lib/cx';
 import { loadDiffs } from '@/lib/diffs';
+import { LastVisitContext, useLastVisit, visitKey } from '@/lib/lastVisit';
 import { navigate } from '@/lib/navigation';
 import type { PrTab } from '@/lib/routes';
 import { timeAgo } from '@/lib/time';
@@ -95,6 +96,8 @@ export function PrContent({ owner, repo, number, tab, range, panel }: Props & { 
   // Each part's data keeps its identity until it changes, so the joined objects do too.
   const loaded = useMemo(() => joinPr(head.data, merge.data, review.data, timeline.data), [head.data, merge.data, review.data, timeline.data]);
   const pr = loaded?.pr;
+  // Seen once the activity is in: when it was loaded, and the head commit then.
+  const visit = useLastVisit(visitKey(owner, repo, number), pr && timeline.data ? { at: timeline.dataUpdatedAt, head: pr.headRefOid } : undefined);
 
   // While the reader is on another tab, get Files changed ready: the diff renderer, the viewed marks, and
   // (unless there are too many) the files themselves and the grammars for their languages.
@@ -128,11 +131,11 @@ export function PrContent({ owner, repo, number, tab, range, panel }: Props & { 
   if (!loaded) return <PrSkeleton />;
   const { full } = loaded;
   return (
-    <>
+    <LastVisitContext value={visit}>
       <PrView loaded={loaded} tab={tab} range={range} queryKey={queryKey} poll={poll} panel={panel} />
       {/* Outside PrView: its entry animation's transform would pin the fixed slider to the page, not the window. */}
       {full && <SlideToMerge pr={full.pr} repo={full.repo} queryKey={queryKey} />}
-    </>
+    </LastVisitContext>
   );
 }
 
