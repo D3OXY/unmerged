@@ -7,7 +7,7 @@ import { timeAgo } from '@/lib/time';
 import { Menu, type MenuOption } from '@/ui/Menu';
 import { Avatar, Panel, Pill } from '@/ui/primitives';
 import { CheckIcon, IssueIcon, PrStateIcon } from '@/ui/status';
-import { IssueRelations, NotLoaded, type Details, type RepoLabel } from '@/ui/WorkRow';
+import { IssueRelations, NewActivityDot, NotLoaded, type Details, type RepoLabel } from '@/ui/WorkRow';
 import { indent, IssueTreeRows } from './IssueTree';
 import { isPeek, qualifierOf, sortOf, SORTS, withQualifier, type PrDetails, type Sort, type WorkDetails, type WorkItem, type WorkType } from './queries';
 import type { IssueTree } from './tree';
@@ -159,6 +159,7 @@ function Row({ item, depth, details, prColumns, repoLabel, byCreated, peek, sele
         selected && 'bg-hover before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-accent',
       )}
     >
+      <NewActivityDot url={item.url} updatedAt={item.updatedAt} />
       {pr ? <PrStateIcon state={pr.state} isDraft={pr.isDraft} /> : item.__typename === 'Issue' && <IssueIcon state={item.state} stateReason={item.stateReason} />}
       <span className="flex min-w-0 flex-1 items-center gap-2">
         <span className={cx('shrink-0 text-[12px] text-subtle tabular-nums', repoLabel === 'none' ? 'w-10' : 'w-14')}>#{item.number}</span>
