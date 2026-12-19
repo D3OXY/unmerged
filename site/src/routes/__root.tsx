@@ -9,7 +9,7 @@ import appCss from '../styles.css?url';
 const TITLE = `Unmerged: ${TAGLINE}`;
 
 export const Route = createRootRoute({
-  head: () => ({
+  head: ({ matches }) => ({
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
@@ -17,7 +17,7 @@ export const Route = createRootRoute({
       { name: 'description', content: DESCRIPTION },
       { name: 'theme-color', content: '#14120f' },
       { property: 'og:type', content: 'website' },
-      { property: 'og:url', content: SITE_URL },
+      { property: 'og:url', content: SITE_URL + (matches.at(-1)?.pathname ?? '/') },
       { property: 'og:title', content: TITLE },
       { property: 'og:description', content: DESCRIPTION },
       { name: 'twitter:card', content: 'summary' },
@@ -26,7 +26,7 @@ export const Route = createRootRoute({
       { rel: 'stylesheet', href: appCss },
       { rel: 'icon', type: 'image/svg+xml', href: favicon },
       { rel: 'apple-touch-icon', href: appleIcon },
-      { rel: 'canonical', href: SITE_URL },
+      { rel: 'canonical', href: SITE_URL + (matches.at(-1)?.pathname ?? '/') },
     ],
   }),
   shellComponent: RootDocument,

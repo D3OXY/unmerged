@@ -9,6 +9,7 @@ const FOOTER_LINKS: { title: string; links: { href: string; label: string }[] }[
       { href: '/#pages', label: 'Pages' },
       { href: '/#speed', label: 'Speed' },
       { href: '/#keyboard', label: 'Keyboard' },
+      { href: '/changelog', label: 'Changelog' },
       { href: '/install', label: 'Install' },
     ],
   },

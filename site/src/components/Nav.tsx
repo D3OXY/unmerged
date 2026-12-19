@@ -5,11 +5,12 @@ import { Logo } from './ui';
 import { useBrowser, useInstallHref } from '../install';
 import { REPO_URL } from '../site';
 
-/** Links to the home page's sections, so they work from every page. `wide` links show only from sm up. */
+/** Site links shared by all pages. `wide` links show only from sm up. */
 const NAV_LINKS = [
   { href: '/#pages', label: 'Pages' },
   { href: '/#speed', label: 'Speed', wide: true },
   { href: '/privacy', label: 'Privacy', wide: true },
+  { href: '/changelog', label: 'Changelog' },
   { href: '/#faq', label: 'FAQ' },
 ];
 
@@ -28,7 +29,7 @@ export function Nav() {
       onFocus={() => setCompact(false)}
       className="group pointer-events-none sticky top-0 z-50 flex h-16 justify-center px-3 pt-3"
     >
-      <div className="glass pointer-events-auto flex h-[52px] w-[min(1120px,100%)] items-center rounded-full pr-2 pl-3.5 transition-[width,height,padding] duration-500 ease-spring group-data-compact:h-11 group-data-compact:w-[min(560px,100%)] group-data-compact:pr-1.5 group-data-compact:pl-3 sm:pl-5">
+      <div className="glass pointer-events-auto flex h-[52px] w-[min(1120px,100%)] items-center rounded-full pr-2 pl-3.5 transition-[width,height,padding] duration-500 ease-spring group-data-compact:h-11 group-data-compact:w-[min(640px,100%)] group-data-compact:pr-1.5 group-data-compact:pl-3 sm:pl-5">
         <a href="/" aria-label="Unmerged" className="flex shrink-0 items-center gap-2">
           <Logo size={24} />
           <span className="hidden text-[15px] font-semibold tracking-tight min-[400px]:inline">Unmerged</span>
@@ -38,7 +39,7 @@ export function Nav() {
             <a
               key={href}
               href={href}
-              className={`rounded-full px-2 py-1.5 transition-colors hover:bg-white/[0.06] hover:text-fg sm:px-3 ${wide ? 'hidden sm:block' : ''}`}
+              className={`rounded-full px-2 py-1.5 transition-colors hover:bg-white/[0.06] hover:text-fg md:px-3 ${wide ? 'hidden sm:block' : ''}`}
             >
               {label}
             </a>
@@ -51,7 +52,7 @@ export function Nav() {
         >
           <HugeiconsIcon icon={GithubIcon} className="size-4 shrink-0" />
           {/* The label folds away in the compact bar and on phones; the icon carries it there. */}
-          <span className="hidden max-w-16 overflow-hidden pl-2 whitespace-nowrap opacity-100 transition-[max-width,padding,opacity] duration-500 ease-spring group-data-compact:max-w-0 group-data-compact:pl-0 group-data-compact:opacity-0 sm:inline">
+          <span className="hidden max-w-16 overflow-hidden pl-2 whitespace-nowrap opacity-100 transition-[max-width,padding,opacity] duration-500 ease-spring group-data-compact:max-w-0 group-data-compact:pl-0 group-data-compact:opacity-0 md:inline">
             GitHub
           </span>
         </a>
