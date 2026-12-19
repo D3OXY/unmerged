@@ -1,5 +1,22 @@
 # unmerged
 
+## 0.1.8 (2026-12-18)
+
+### Patch Changes
+
+- [New][Repositories] Blame opens in Unmerged. Each run of lines shows the commit that last changed it, with its author and age, and a bar that is stronger for newer changes. Click a commit to open it. Links to a line (#L20) and to tags work.
+- [New][Discussions] A repository's discussions open in Unmerged: the list (most recently active first, by category), and each discussion with its comments, replies and the chosen answer. Comment on a discussion or reply to a comment, with your text kept as a draft. Search and new discussions open GitHub's pages. You can switch Discussions off in settings.
+- [Improved][Speed] Unmerged uses less of your GitHub API limit. When you go back to a tab, the page refreshes only if its data is older than 2 minutes. When you point at a link, Unmerged loads only what the page shows first, and loads the rest when you click. A list loads the pull requests and issues on screen in one request.
+- [New][Issues] Issue forms (the YAML templates many projects use for bug reports) now open in Unmerged, with their text fields, dropdowns and checkboxes. Create issue waits until the required answers are in and says which ones are still needed. The issue body is written the way GitHub writes it. A form with a field that Unmerged can't show yet offers GitHub's form instead.
+- [Fixed][Repositories] A `.json` or `.js` file, and its blame, no longer stays frozen when you open it from a link or reload it. Before, the page did not update and did not respond to clicks.
+- [New][Issues] A repository's labels and milestones open in Unmerged, under its Issues tab. Search labels by name or description. Milestones show their due date (or how far past it they are) and how much is complete, open or closed. Click a label or milestone to see its issues. To create or edit them, use "Edit on GitHub".
+- [New][Pull requests & issues] When you open a pull request or issue again, a "New since your last visit" line shows above the first comment or event that someone else added since you last saw it, and the page scrolls there. In Files changed, the commit menu offers "Changes since your last visit" when new commits were pushed. Lists show a dot on rows with new activity. Unmerged keeps your visits on this device only.
+- [Improved][Profiles & organizations] Open your repositories and organizations from the sidebar. Use the Repositories tab on any profile or organization overview to see the full list. Organization owners can also open Settings from the overview.
+- [Improved][Navigation] Pages, Settings sections and themes fade between choices. The tab underline follows your selection, the side panel slides in and out, images zoom back to their place in the text, and pins move into place when you reorder them. These effects respect reduced motion.
+- [Improved][Pull requests] Pull request lists show "Waiting 3d" in the Review column when someone asked you directly for a review, with how long the request has waited. When you approve, request changes or merge in a list's side panel, the toast's "Next" button opens the next pull request of that list in the panel, so you keep your place in the list.
+- [New][Profiles & organizations] Open Organizations in the account menu to see your organizations, your role in each, and the settings of the ones you own.
+- [New][Pull requests] A pull request in a stack shows the stack under its title: the pull requests it builds on, itself, and the pull requests that build on it, bottom first. Click one to open it. In a list's side panel, it opens in the panel.
+
 ## 0.1.7 (2026-12-12)
 
 ### Patch Changes
