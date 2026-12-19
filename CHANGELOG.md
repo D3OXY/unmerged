@@ -1,5 +1,11 @@
 # unmerged
 
+## 0.1.9 (2026-12-19)
+
+### Patch Changes
+
+- [New][Website] Open Changelog on the Unmerged website to see what changed in each version.
+
 ## 0.1.8 (2026-12-18)
 
 ### Patch Changes
