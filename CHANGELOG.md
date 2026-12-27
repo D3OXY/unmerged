@@ -1,5 +1,12 @@
 # unmerged
 
+## 0.1.9 (2026-12-27)
+
+### Patch Changes
+
+- [New][Website] Open Changelog on the Unmerged website to see what changed in each version.
+- [Fixed][Appearance] Links are easy to see in every theme. Links in descriptions, comments, READMEs and commit titles are now underlined. In Graphite, and in custom themes with a gray accent, links and highlighted text are now blue. Before, they looked almost the same as the text around them.
+
 ## 0.1.8 (2026-12-18)
 
 ### Patch Changes
