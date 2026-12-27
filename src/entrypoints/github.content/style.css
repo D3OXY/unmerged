@@ -76,6 +76,17 @@
   }
 }
 
+/*
+ * Links inside running text: rendered Markdown, and `u-link` for text the UI builds itself. The underline is
+ * always there because color alone can't mark a link: a theme's accent can be a gray close to the text (Graphite).
+ */
+.u-link, .u-markdown a {
+  color: var(--u-accent);
+  text-decoration: underline color-mix(in srgb, currentColor 60%, transparent);
+  text-underline-offset: 3px;
+}
+.u-link:hover, .u-markdown a:hover { text-decoration: underline; }
+
 /* GitHub-rendered markdown (bodyHTML, READMEs). */
 .u-markdown {
   font-size: 14px;
@@ -91,8 +102,6 @@
   & h2 { font-size: 1.3em; }
   & h3 { font-size: 1.1em; }
   & h4, & h5, & h6 { font-size: 1em; }
-  & a { color: var(--u-accent); text-decoration: none; }
-  & a:hover { text-decoration: underline; }
   & ul { list-style: disc; padding-left: 1.5em; }
   & ol { list-style: decimal; padding-left: 1.5em; }
   & li + li { margin-top: 2px; }
@@ -174,7 +183,8 @@
   /* Linked videos play in the extension's player page (src/lib/player.ts); its size isn't known until it plays. */
   & .u-player { display: block; width: 100%; max-width: 720px; aspect-ratio: 16 / 9; border: 0; border-radius: 8px; background: #000; margin: 0 0 12px; }
   & svg.octicon { display: inline-block; width: 14px; height: 14px; fill: currentColor; vertical-align: text-bottom; }
-  & .user-mention, & .team-mention { font-weight: 600; color: var(--u-fg); }
+  /* The @ and the weight already mark a mention. */
+  & .user-mention, & .team-mention { font-weight: 600; color: var(--u-fg); text-decoration: none; }
   & g-emoji { font-family: 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif; }
   & .markdown-alert { border-left: 2px solid var(--u-blue); padding: 4px 0 4px 12px; }
   & .markdown-alert-title { display: flex; align-items: center; gap: 6px; font-weight: 600; margin-bottom: 4px; }
