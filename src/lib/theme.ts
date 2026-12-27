@@ -6,7 +6,7 @@
  */
 
 /** The `--u-*` variables a palette sets, in tokens.css order. */
-export const ROLES = ['bg', 'panel', 'elevated', 'hover', 'border', 'border-strong', 'fg', 'muted', 'subtle', 'accent', 'accent-fg', 'green', 'red', 'yellow', 'purple', 'blue'] as const;
+export const ROLES = ['bg', 'panel', 'elevated', 'hover', 'border', 'border-strong', 'fg', 'muted', 'subtle', 'accent', 'accent-fg', 'accent-text', 'green', 'red', 'yellow', 'purple', 'blue'] as const;
 
 export type Role = (typeof ROLES)[number];
 export type Colors = Record<Role, string>;
@@ -33,6 +33,7 @@ export const DEFAULT_PALETTE: Palette = {
     subtle: '#6b6f76',
     accent: '#5e6ad2',
     'accent-fg': '#ffffff',
+    'accent-text': '#5e6ad2',
     green: '#2f9e6b',
     red: '#d93f3f',
     yellow: '#c48a00',
@@ -51,6 +52,7 @@ export const DEFAULT_PALETTE: Palette = {
     subtle: '#7e828a',
     accent: '#7170ff',
     'accent-fg': '#ffffff',
+    'accent-text': '#7170ff',
     green: '#4cb782',
     red: '#eb5757',
     yellow: '#f2c94c',
@@ -88,6 +90,9 @@ export function paintPalette(element: HTMLElement, colors: Colors) {
 type Rgb = { r: number; g: number; b: number };
 type Oklch = { l: number; c: number; h: number };
 
+/** The least chroma that sets colored text apart from `fg`, which is close to gray. Below it are grays, navy and pale tints. */
+const MIN_TEXT_CHROMA = 0.08;
+
 /** Grows a mode's palette from its seeds; which way surfaces and text go follows the background's lightness. */
 export function derive(seeds: Seeds): Colors {
   const bgRgb = parseHex(seeds.bg) ?? { r: 252, g: 252, b: 253 };
@@ -107,7 +112,10 @@ export function derive(seeds: Seeds): Colors {
   // that still clear their floor on every surface (subtle is the 4.5:1 floor).
   const fg = fromOklch(solve({ l: dark ? 0.97 : 0.2, c: Math.min(0.012, accentSeed.c * 0.1), h: accentSeed.h }, surfaces, 7, toward));
   const quieter = (floor: number) => quietest(fg, bgRgb, surfaces, floor);
-  const accent = fromOklch(solve(accentSeed, [bgRgb, panel], 4.5, toward));
+  const vivid = (color: Oklch) => fromOklch(solve(color, [bgRgb, panel], 4.5, toward));
+  const accent = vivid(accentSeed);
+  // Links and other accent-colored text can't look like the text around them, so a near-gray accent gives way to blue.
+  const accentText = toOklch(accent).c >= MIN_TEXT_CHROMA ? accent : vivid(toOklch(parseHex(status.blue)!));
   const overlay = (alpha: number) => `rgb(${fg.r} ${fg.g} ${fg.b} / ${alpha})`;
   const readable = (color: string) => toHex(fromOklch(solve(toOklch(parseHex(color)!), [bgRgb], 3, toward)));
 
@@ -124,6 +132,7 @@ export function derive(seeds: Seeds): Colors {
     accent: toHex(accent),
     // White on the accent unless it's too light for it, as on most dark themes' accents.
     'accent-fg': contrast(accent, WHITE) >= 3.5 ? '#ffffff' : toHex(fromOklch({ l: 0.18, c: 0.01, h: accentSeed.h })),
+    'accent-text': toHex(accentText),
     green: readable(status.green),
     red: readable(status.red),
     yellow: readable(status.yellow),

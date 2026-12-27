@@ -17,7 +17,7 @@ export function inlineMarkdown(text: string): ReactNode[] {
     if (label !== undefined && href !== undefined) {
       out.push(
         /^(?:https?:\/\/|\/|#)/.test(href) ? (
-          <a key={key} href={href} className="text-accent hover:underline">
+          <a key={key} href={href} className="u-link">
             {label}
           </a>
         ) : (

@@ -37,7 +37,7 @@ export function TreeView({ nameWithOwner, gitRef, revision, path, entries, lastC
           return (
             <div key={entry.path} className="group flex h-10 items-center gap-3 border-b border-line px-4 last:border-b-0 hover:bg-hover">
               {entry.type === 'tree' ? (
-                <HugeiconsIcon icon={Folder01Icon} className="size-4 shrink-0 fill-accent/25 text-accent" />
+                <HugeiconsIcon icon={Folder01Icon} className="size-4 shrink-0 fill-current/25 text-accent" />
               ) : entry.type === 'commit' ? (
                 <HugeiconsIcon icon={FolderGitIcon} className="size-4 shrink-0 text-subtle" />
               ) : (

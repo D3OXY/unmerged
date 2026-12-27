@@ -176,7 +176,7 @@ function Headline({ text, href, nameWithOwner }: { text: string; href: string; n
     <span data-private="commits" className="truncate text-[13px] font-medium">
       {parts.map((part, i) =>
         i % 2 ? (
-          <a key={i} href={`/${nameWithOwner}/issues/${part}`} className="text-accent hover:underline">
+          <a key={i} href={`/${nameWithOwner}/issues/${part}`} className="u-link">
             #{part}
           </a>
         ) : (
