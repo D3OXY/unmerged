@@ -19,6 +19,8 @@
   --color-subtle: var(--u-subtle);
   --color-accent: var(--u-accent);
   --color-accent-fg: var(--u-accent-fg);
+  /* `text-accent` only: a gray accent fills buttons well, but as text it looks like the words around it. */
+  --text-color-accent: var(--u-accent-text);
   --color-success: var(--u-green);
   --color-danger: var(--u-red);
   --color-warning: var(--u-yellow);
@@ -77,6 +79,7 @@
   --u-subtle: #6b6f76;
   --u-accent: #5e6ad2;
   --u-accent-fg: #ffffff;
+  --u-accent-text: #5e6ad2;
   --u-green: #2f9e6b;
   --u-red: #d93f3f;
   --u-yellow: #c48a00;
@@ -97,6 +100,7 @@
   --u-subtle: #7e828a;
   --u-accent: #7170ff;
   --u-accent-fg: #ffffff;
+  --u-accent-text: #7170ff;
   --u-green: #4cb782;
   --u-red: #eb5757;
   --u-yellow: #f2c94c;

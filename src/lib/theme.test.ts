@@ -22,12 +22,26 @@ describe('derive', () => {
       expect(contrast(rgb(colors.subtle), surface)).toBeGreaterThanOrEqual(4.5);
     }
     expect(contrast(rgb(colors.accent), rgb(colors.bg))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(rgb(colors['accent-text']), rgb(colors.bg))).toBeGreaterThanOrEqual(4.5);
   });
 
   it('keeps the seeds when they are already readable', () => {
     const colors = derive({ bg: '#f7f9fc', accent: '#1a5fd0' });
     expect(colors.bg).toBe('#f7f9fc');
     expect(colors.accent).toBe('#1a5fd0');
+    expect(colors['accent-text']).toBe('#1a5fd0');
+  });
+
+  // Gray, navy and a pale tint: each is close to the body text of its mode.
+  it.each([
+    { bg: '#0b0b0c', accent: '#d4d4d8' },
+    { bg: '#fafafa', accent: '#1e2a4a' },
+    { bg: '#0b0b0c', accent: '#c7d2fe' },
+  ])('colors text blue, but not buttons, when the accent looks like body text for %o', (seed) => {
+    const colors = derive(seed);
+    expect(colors.accent).toBe(seed.accent);
+    const { r, b } = rgb(colors['accent-text']);
+    expect(b - r).toBeGreaterThan(100);
   });
 });
 

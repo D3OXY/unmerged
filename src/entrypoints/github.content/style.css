@@ -78,10 +78,10 @@
 
 /*
  * Links inside running text: rendered Markdown, and `u-link` for text the UI builds itself. The underline is
- * always there because color alone can't mark a link: a theme's accent can be a gray close to the text (Graphite).
+ * always there because not every user can tell a link by its color.
  */
 .u-link, .u-markdown a {
-  color: var(--u-accent);
+  color: var(--u-accent-text);
   text-decoration: underline color-mix(in srgb, currentColor 60%, transparent);
   text-underline-offset: 3px;
 }

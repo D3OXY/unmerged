@@ -134,7 +134,7 @@ export function SettingsPanel({ initialPage = 'general', onClose }: { initialPag
               }}
               className={cx(
                 'flex h-9 shrink-0 cursor-pointer items-center gap-2.5 border-b-2 px-1 text-[12.5px] font-medium @3xl:rounded-lg @3xl:border-none @3xl:px-3 @3xl:text-[13.5px]',
-                page === id ? 'border-accent text-accent dark:text-[color-mix(in_srgb,var(--u-accent),white_40%)] @3xl:bg-accent/15' : 'border-transparent text-muted hover:text-fg @3xl:hover:bg-hover',
+                page === id ? 'border-accent text-accent dark:text-[color-mix(in_srgb,var(--u-accent-text),white_40%)] @3xl:bg-accent/15' : 'border-transparent text-muted hover:text-fg @3xl:hover:bg-hover',
               )}
             >
               <HugeiconsIcon icon={icon} className="hidden size-[17px] @3xl:block" />
